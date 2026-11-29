@@ -1,0 +1,517 @@
+{
+  "chapterId": "level-11/inter-service-communication",
+  "level": "level-11",
+  "levelLabel": "Level 11",
+  "slug": "inter-service-communication",
+  "chapterTitle": "Inter-Service Communication",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-11/inter-service-communication",
+  "branchName": "topic/level-11/inter-service-communication",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-sync-vs-async-restclient",
+      "partTitle": "Sync vs Async & Modern Spring RestClient",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Microservice Comms • Part 1 of 4",
+          "headline": "Method calls in a monolith take nanoseconds. Across a network, they stall.",
+          "highlightWord": "stall",
+          "subline": "Crossing process boundaries changes every assumption about speed and failure.",
+          "narration": "Crossing process boundaries changes everything. A stalled TCP connection or missing client timeout can quickly turn a quick method call into a cascading outage across your cluster.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-compare",
+          "kind": "compare",
+          "title": "Temporal Coupling Tradeoffs",
+          "top": {
+            "label": "Synchronous (REST / gRPC)",
+            "badge": "Tightly Coupled",
+            "tone": "neutral",
+            "code": "Order -> REST -> Payment",
+            "points": [
+              "Both services must be reachable right now",
+              "Caller blocks until callee completes"
+            ]
+          },
+          "bottom": {
+            "label": "Asynchronous (Kafka / RabbitMQ)",
+            "badge": "Decoupled Broker",
+            "tone": "good",
+            "code": "Order -> Broker -> Fulfillment",
+            "points": [
+              "Producer hands off event and returns",
+              "Buffers bursts so consumer processes steadily"
+            ]
+          },
+          "narration": "Synchronous calls lock both services in real time. Asynchronous messaging uses a broker to decouple execution, buffering traffic spikes so downstream consumers process events independently.",
+          "durationSec": 10,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-restclient",
+          "kind": "code-spotlight",
+          "title": "Spring Boot 3.2 RestClient",
+          "filename": "CustomerRestClient.java",
+          "code": "public Customer findCustomer(UUID id) {\n    return restClient.get()\n        .uri(\"/api/v1/customers/{id}\", id)\n        .accept(MediaType.APPLICATION_JSON)\n        .retrieve()\n        .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {\n            throw new CustomerNotFoundException(\"Missing: \" + id);\n        })\n        .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {\n            throw new DownstreamException(\"Status: \" + res.getStatusCode());\n        })\n        .body(Customer.class);\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "badge": "Fluent API",
+              "explanation": "Spring 6.1 RestClient brings WebClient syntax to synchronous Servlet thread apps.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "badge": "Status Handlers",
+              "explanation": "maps status codes directly to business exceptions instead of raw HTTP errors.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "Spring Boot 3.2 introduced RestClient to replace legacy RestTemplate. It offers a fluent synchronous API with built in status handlers to map HTTP errors cleanly.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-code-httpexchange",
+          "kind": "code-spotlight",
+          "title": "Declarative @HttpExchange Interfaces",
+          "filename": "PaymentHttpClient.java",
+          "code": "@HttpExchange(\"/api/v1/payments\")\npublic interface PaymentHttpClient {\n\n    @PostExchange(\"/{orderId}/charges\")\n    PaymentResponse charge(\n        @PathVariable UUID orderId,\n        @RequestHeader(\"Idempotency-Key\") String key,\n        @RequestBody PaymentRequest request\n    );\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2
+              ],
+              "badge": "@HttpExchange",
+              "explanation": "Built-in Spring Framework declarative client annotation.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "badge": "Zero Cloud Libs",
+              "explanation": "Spring generates typed client proxies without external OpenFeign dependencies.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "With HttpExchange, you define external endpoints using plain Java interfaces. Spring generates the client proxy automatically, replacing third party dependencies like OpenFeign in greenfield projects.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "Temporal coupling dictates sync vs async choice",
+            "RestClient replaces RestTemplate in Spring Boot 3.2+",
+            "@HttpExchange provides built-in declarative clients"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): gRPC, Protocol Buffers & HTTP/2 Multiplexing →",
+          "narration": "That covers modern HTTP clients. Next in Part 2, we dive into high-performance gRPC, Protocol Buffers, and HTTP 2 multiplexing.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-grpc-and-protobuf",
+      "partTitle": "gRPC & Protocol Buffers in Java",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "High Performance RPC • Part 2 of 4",
+          "headline": "Parsing JSON string keys burns CPU heap on every call.",
+          "highlightWord": "burns CPU heap",
+          "subline": "High-throughput microservices need binary contracts and HTTP/2.",
+          "narration": "Parsing string key names in JSON burns heap memory on every single microservice call. High throughput internal traffic requires a binary contract.",
+          "durationSec": 8,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-flow",
+          "kind": "flow-diagram",
+          "title": "HTTP/2 Binary Multiplexing Pipeline",
+          "subtitle": "Interleaved frames share one persistent TCP socket",
+          "nodes": [
+            {
+              "label": "Protobuf Schema",
+              "detail": ".proto contract compiled to Java stubs",
+              "tag": "Schema",
+              "accent": "sky"
+            },
+            {
+              "label": "Field Tag Wire Format",
+              "detail": "Numbers replace string field names on wire",
+              "tag": "Binary",
+              "accent": "amber"
+            },
+            {
+              "label": "HTTP/2 Multiplexer",
+              "detail": "Interleaved streams share single TCP connection",
+              "tag": "Transport",
+              "accent": "purple"
+            },
+            {
+              "label": "Deadline Stub",
+              "detail": "Propagates remaining time budget downstream",
+              "tag": "Safety",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "gRPC pairs binary Protocol Buffers with HTTP 2. Instead of opening multiple TCP sockets, gRPC interleaves independent streams over a single connection with zero head of line blocking.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-code-proto",
+          "kind": "code-spotlight",
+          "title": "Defining Protobuf Contracts",
+          "filename": "inventory.proto",
+          "code": "syntax = \"proto3\";\npackage ecommerce.inventory.v1;\n\nmessage StockCheckRequest {\n  string sku = 1;\n  int32 requested_quantity = 2;\n}\n\nmessage StockCheckResponse {\n  bool available = 1;\n  int64 unit_price_cents = 3;\n}",
+          "steps": [
+            {
+              "lines": [
+                5,
+                6,
+                10
+              ],
+              "badge": "Field Tags (= 1)",
+              "explanation": "Field numbers replace repeated JSON string names on the wire.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                10
+              ],
+              "badge": "Integer Cents",
+              "explanation": "Avoid binary floating point inaccuracies by using integer minor units.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Protobuf contracts use integer field numbers instead of repeated JSON field strings. Notice monetary values use minor units like cents to prevent binary rounding bugs.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-code-grpc-deadline",
+          "kind": "code-spotlight",
+          "title": "Client Deadlines in gRPC",
+          "filename": "InventoryGrpcClient.java",
+          "code": "public StockCheckResponse checkStock(String sku, int qty) {\n    StockCheckRequest request = StockCheckRequest.newBuilder()\n        .setSku(sku)\n        .setRequestedQuantity(qty)\n        .build();\n\n    return stub.withDeadlineAfter(2, TimeUnit.SECONDS)\n        .checkStock(request);\n}",
+          "steps": [
+            {
+              "lines": [
+                7,
+                8
+              ],
+              "badge": "withDeadlineAfter",
+              "explanation": "Aborts stalled calls locally and transmits remaining budget downstream.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Never invoke a gRPC stub without a deadline. Attaching withDeadlineAfter ensures the client aborts stalled calls locally while propagating the remaining budget downstream.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "gRPC Speed Unlocked",
+          "takeaways": [
+            "Protobuf binary serialization saves CPU and heap",
+            "HTTP/2 multiplexing removes socket connection bottlenecks",
+            "Always enforce gRPC deadlines on client stubs"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Explicit Connect & Read Timeouts →",
+          "narration": "Binary RPCs keep services blazing fast. Up next in Part 3: how to set up connect and read timeouts so slow database queries never crash your cluster.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-connect-and-read-timeouts",
+      "partTitle": "Explicit Connect & Read Timeouts",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Resilience Engineering • Part 3 of 4",
+          "headline": "An unconfigured HTTP client is a production outage waiting to happen.",
+          "highlightWord": "outage waiting to happen",
+          "subline": "Default unbounded timeouts can exhaust your entire JVM thread pool.",
+          "narration": "An unconfigured HTTP client is a production landmine. If a downstream service freezes, your thread pool fills up and your service stops answering health checks.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Timeout Layers & Defense",
+          "subtitle": "Bounding waits at every stage of the HTTP connection lifecycle",
+          "nodes": [
+            {
+              "label": "TCP Connect Timeout",
+              "detail": "Limits socket handshake wait time (e.g., 1000ms)",
+              "tag": "Connect",
+              "accent": "sky"
+            },
+            {
+              "label": "Connection Pool Lease",
+              "detail": "Limits wait for available pool connection (e.g., 500ms)",
+              "tag": "Pool",
+              "accent": "amber"
+            },
+            {
+              "label": "Socket Read Timeout",
+              "detail": "Limits inactivity wait during response payload (e.g., 3000ms)",
+              "tag": "Read",
+              "accent": "purple"
+            },
+            {
+              "label": "Fast Circuit Fail",
+              "detail": "Fails fast to protect caller worker thread pool",
+              "tag": "Safety",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "When configuring clients, you must separate connect timeouts from read timeouts. Connect timeouts limit socket creation, while read timeouts prevent worker threads from waiting endlessly on silent backends.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-timeouts",
+          "kind": "code-spotlight",
+          "title": "Apache HttpClient 5 Timeouts in Spring",
+          "filename": "HttpClientConfig.java",
+          "code": "@Bean\npublic RestClient configuredRestClient() {\n    ConnectionConfig connConfig = ConnectionConfig.custom()\n        .setConnectTimeout(Timeout.ofMilliseconds(1000))\n        .setSocketTimeout(Timeout.ofMilliseconds(3000))\n        .build();\n    PoolingHttpClientConnectionManager pool = PoolingHttpClientConnectionManagerBuilder\n        .create().setDefaultConnectionConfig(connConfig).build();\n    CloseableHttpClient client = HttpClients.custom()\n        .setConnectionManager(pool).build();\n    return RestClient.builder()\n        .requestFactory(new HttpComponentsClientHttpRequestFactory(client)).build();\n}",
+          "steps": [
+            {
+              "lines": [
+                4,
+                5
+              ],
+              "badge": "Connect vs Socket",
+              "explanation": "Connect timeout handles TCP handshake; socket timeout handles read inactivity.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                7,
+                8
+              ],
+              "badge": "Pooled Manager",
+              "explanation": "Binds socket settings to connection pool manager.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Attach explicit ConnectionConfig to an Apache HttpClient pool. Set a one-second connect timeout for TCP handshakes and a three-second socket timeout for read inactivity.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-term-curl",
+          "kind": "terminal",
+          "title": "Testing Connect vs Read Failures",
+          "caption": "Verifying timeout bounds via CLI",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Simulate connect timeout (unreachable host)"
+            },
+            {
+              "kind": "command",
+              "text": "curl --connect-timeout 1 http://10.255.255.1:8080/api"
+            },
+            {
+              "kind": "error",
+              "text": "curl: (28) Connection timed out after 1001 milliseconds"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Simulate read timeout (downstream hung on lock)"
+            },
+            {
+              "kind": "command",
+              "text": "curl --max-time 3 http://localhost:8080/api/heavy-query"
+            },
+            {
+              "kind": "error",
+              "text": "curl: (28) Operation timed out after 3001 milliseconds"
+            }
+          ],
+          "narration": "Without explicit bounds, curl and Java clients block indefinitely. Testing connect and read timeouts in CLI verifies your resilience rules before traffic hits.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Timeouts Secured",
+          "takeaways": [
+            "Separate connect timeouts (1s) from read timeouts (3s)",
+            "Pool connection limits prevent socket exhaustion",
+            "Fail fast to defend application worker threads"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Partial Failures & Idempotency Keys →",
+          "narration": "Timeouts protect your threads. In Part 4, we examine partial failures, network retries, and atomic idempotency keys.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-partial-failures-and-idempotency",
+      "partTitle": "Partial Failures & Idempotency Keys",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Partial Failures • Part 4 of 4",
+          "headline": "A read timeout on a payment POST request leaves you blind.",
+          "highlightWord": "leaves you blind",
+          "subline": "Did the downstream service charge the credit card, or did the network drop the response?",
+          "narration": "A read timeout on a payment POST request leaves you blind. Did the payment execute, or did the HTTP response drop on the way back?",
+          "durationSec": 8,
+          "sfx": "error"
+        },
+        {
+          "id": "p4-b2-compare",
+          "kind": "compare",
+          "title": "Blind Retries vs Idempotent Handshake",
+          "top": {
+            "label": "Blind POST Retry",
+            "badge": "❌ DANGEROUS",
+            "tone": "bad",
+            "code": "POST /charges HTTP/1.1\n(No tracking key)",
+            "points": [
+              "Ambiguous timeouts trigger double charges",
+              "Creates corrupted business state"
+            ]
+          },
+          "bottom": {
+            "label": "Idempotency-Key Header",
+            "badge": "✅ SAFE RETRY",
+            "tone": "good",
+            "code": "POST /charges HTTP/1.1\nIdempotency-Key: uuid-v4-key",
+            "points": [
+              "Server tracks key inside DB transaction",
+              "Duplicate calls return cached response cleanly"
+            ]
+          },
+          "narration": "Blindly retrying state-changing requests creates duplicate charges. Adding a unique Idempotency Key lets callers retry safely after ambiguous timeouts without repeating side effects.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-idempotency",
+          "kind": "code-spotlight",
+          "title": "Server-Side Idempotency Store",
+          "filename": "IdempotentPaymentService.java",
+          "code": "public PaymentResult charge(UUID id, String key, ChargeCommand cmd) {\n    var existing = store.findByKey(key);\n    if (existing.isPresent()) {\n        return handleExistingRecord(existing.get(), cmd.sha256());\n    }\n    try {\n        store.insertInProgress(key, cmd.sha256());\n    } catch (DataIntegrityViolationException race) {\n        return handleExistingRecord(store.findByKey(key).get(), cmd.sha256());\n    }\n    PaymentResult result = gateway.capture(id, key, cmd);\n    store.markCompleted(key, result);\n    return result;\n}",
+          "steps": [
+            {
+              "lines": [
+                6,
+                7,
+                8
+              ],
+              "badge": "UNIQUE Constraint",
+              "explanation": "Catches concurrent duplicate retries at database level.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                3,
+                4
+              ],
+              "badge": "Cached Outcome",
+              "explanation": "Returns original execution output without repeating payment capture.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Protect state mutations by persisting the key with a unique database constraint. Return the cached result on retries and throw four-twenty-two if the payload changes.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-term-idempotency",
+          "kind": "terminal",
+          "title": "Retrying Idempotent Requests",
+          "caption": "Verification of duplicate safety",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Initial request with Idempotency-Key"
+            },
+            {
+              "kind": "command",
+              "text": "curl -i -H \"Idempotency-Key: key-987\" -X POST http://localhost:8080/charges"
+            },
+            {
+              "kind": "success",
+              "text": "HTTP/1.1 200 OK -> {\"paymentId\":\"pay_123\",\"status\":\"SUCCESS\"}"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Retry request after ambiguous read timeout"
+            },
+            {
+              "kind": "command",
+              "text": "curl -i -H \"Idempotency-Key: key-987\" -X POST http://localhost:8080/charges"
+            },
+            {
+              "kind": "success",
+              "text": "HTTP/1.1 200 OK -> {\"paymentId\":\"pay_123\",\"status\":\"SUCCESS\"} (Cached)"
+            }
+          ],
+          "narration": "The server returns HTTP two hundred with cached data on the second call. The payment gateway runs exactly once, preventing double charges.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Chapter Complete!",
+          "takeaways": [
+            "Idempotency keys prevent double execution on POST retries",
+            "Database UNIQUE constraints handle concurrent retry races",
+            "Return 422 Unprocessable Entity when idempotency payloads mismatch"
+          ],
+          "command": "git checkout topic/level-11/inter-service-communication",
+          "nextPartTeaser": "Full guide + JUnit 5 tests at ravishankar2463.github.io/java_hub",
+          "narration": "You now understand robust inter service communication. Checkout the companion branch in java hub to run the hands-on lab and test retry scenarios yourself.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
