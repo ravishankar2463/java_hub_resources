@@ -1,0 +1,514 @@
+{
+  "chapterId": "level-12/docker-and-containerization",
+  "level": "level-12",
+  "levelLabel": "Level 12",
+  "slug": "docker-and-containerization",
+  "chapterTitle": "Docker and Containerization",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-12/docker-and-containerization",
+  "branchName": "topic/level-12/docker-and-containerization",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-multi-stage-dockerfiles",
+      "partTitle": "Multi-Stage Dockerfiles & Layer Caching",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Java Dockerization • Part 1 of 4",
+          "headline": "Your 1GB Docker image rebuilds on every commit.",
+          "highlightWord": "rebuilds on every",
+          "subline": "Packaging a Spring Boot fat JAR directly inside Maven images wastes bandwidth and breaks layer caching.",
+          "narration": "Your one gigabyte Docker image is rebuilding from scratch on every single commit. Packaging a Spring Boot fat JAR directly inside a Maven image wastes network bandwidth and exposes OS build tools to production.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-compare",
+          "kind": "compare",
+          "title": "Single-Stage vs Multi-Stage Build",
+          "top": {
+            "label": "Naive Single-Stage",
+            "badge": "800MB+ Bloat",
+            "tone": "bad",
+            "code": "FROM maven:3.9-eclipse-temurin-21\nCOPY . .\nRUN mvn clean package -DskipTests\nENTRYPOINT java -jar app.jar",
+            "points": [
+              "Ships Maven, source code, and build cache to prod",
+              "Invalidates Docker cache on every file edit"
+            ]
+          },
+          "bottom": {
+            "label": "Multi-Stage Layered Build",
+            "badge": "Lean & Secure",
+            "tone": "good",
+            "code": "FROM eclipse-temurin:21-jdk-jammy AS builder\n# extract Spring Boot layers...\nFROM eclipse-temurin:21-jre-jammy AS runtime\nUSER 10001:10001",
+            "points": [
+              "Separates build toolchain from JRE runtime image",
+              "Reuses dependency layers across code commits"
+            ]
+          },
+          "narration": "Single stage builds package Maven, source code, and cached dependencies into production. Multi stage builds separate compile tools from runtime, caching stable third-party libraries so rebuilds finish in seconds.",
+          "durationSec": 11,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-extract",
+          "kind": "code-spotlight",
+          "title": "Extracting Spring Boot Layers",
+          "filename": "Dockerfile",
+          "code": "FROM eclipse-temurin:21-jdk-jammy AS builder\nWORKDIR /workspace\nCOPY pom.xml mvnw ./\nRUN ./mvnw dependency:go-offline -B\nCOPY src src\nRUN ./mvnw package -DskipTests -B\nRUN java -Djarmode=tools -jar target/*.jar extract --layers --destination extracted",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4
+              ],
+              "badge": "dependency:go-offline",
+              "explanation": "Copies build descriptors first so Docker caches resolved third-party JARs before touching source code.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                7
+              ],
+              "badge": "jarmode=tools extract",
+              "explanation": "Unpacks JAR into dependencies, loader, snapshot-dependencies, and application layers for optimal caching.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Copying pom dot xml and fetching dependencies before copying source code keeps Docker from re-downloading third-party JARs. Then Spring Boot layer extraction splits application classes from stable dependencies.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-code-runtime",
+          "kind": "code-spotlight",
+          "title": "Minimal Non-Root Execution",
+          "filename": "Dockerfile",
+          "code": "FROM eclipse-temurin:21-jre-jammy AS runtime\nWORKDIR /application\nRUN groupadd --gid 10001 spring && useradd --uid 10001 --gid 10001 --no-create-home --shell /sbin/nologin spring\nCOPY --from=builder /workspace/extracted/dependencies/ ./\nCOPY --from=builder /workspace/extracted/application/ ./\nUSER 10001:10001\nENTRYPOINT [\"java\", \"org.springframework.boot.loader.launch.JarLauncher\"]",
+          "steps": [
+            {
+              "lines": [
+                3,
+                6
+              ],
+              "badge": "USER 10001:10001",
+              "explanation": "Uses explicit numeric UID so Kubernetes runAsNonRoot security controls verify non-root status directly.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                7
+              ],
+              "badge": "Exec Form ENTRYPOINT",
+              "explanation": "Bypasses shell expansion so the JVM sits directly at PID 1 to process termination signals.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Running under fixed numeric UID ten thousand and one blocks root exploits and satisfies Kubernetes security policies. Using exec form for ENTRYPOINT ensures the JVM runs as PID 1 to capture system signals.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Layer Caching Mastered",
+          "takeaways": [
+            "Multi-stage builds decouple JDK build tools from JRE runtime",
+            "Spring Boot layer extraction speeds up image layer caching",
+            "Numeric UID 10001 prevents container root privilege escalation"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Debian vs Alpine musl JNI bugs vs Distroless →",
+          "narration": "That is multi-stage Docker build design. Next up in Part 2, we will compare Alpine, Debian, and Distroless to eliminate container CVE noise.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-base-image-selection",
+      "partTitle": "Choosing a Base Image: Debian vs Alpine vs Distroless",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Base Images • Part 2 of 4",
+          "headline": "Alpine Linux can crash your JVM in production.",
+          "highlightWord": "crash your JVM",
+          "subline": "Small image sizes hide runtime subtle bugs with musl C library allocations and JNI transport binaries.",
+          "narration": "Alpine Linux looks tiny, but its musl C library can silently crash high-throughput Java production workloads. Choosing the wrong base image causes random native memory bugs and unexpected DNS failures.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-compare",
+          "kind": "compare",
+          "title": "Alpine musl vs Distroless glibc",
+          "top": {
+            "label": "Alpine JRE (musl)",
+            "badge": "150MB • High Risk",
+            "tone": "bad",
+            "code": "eclipse-temurin:21-jre-alpine",
+            "points": [
+              "JNI libraries like Netty epoll crash on musl",
+              "Thread memory allocations differ from glibc"
+            ]
+          },
+          "bottom": {
+            "label": "Distroless Java (glibc)",
+            "badge": "200MB • Production Grade",
+            "tone": "good",
+            "code": "gcr.io/distroless/java21-debian12:nonroot",
+            "points": [
+              "Full glibc compatibility with zero OS shell binaries",
+              "Minimal CVE surface with built-in UID 65532"
+            ]
+          },
+          "narration": "Alpine relies on musl standard library, which can break glibc-dependent JNI libraries like Netty epoll or RocksDB. Google Distroless provides full glibc compatibility while stripping shells to stop attackers.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-flow",
+          "kind": "flow-diagram",
+          "title": "Distroless Runtime Model",
+          "subtitle": "Eliminating container attack surface without sacrifcing glibc",
+          "nodes": [
+            {
+              "label": "Distroless Base",
+              "detail": "gcr.io/distroless/java21-debian12:nonroot",
+              "tag": "glibc",
+              "accent": "sky"
+            },
+            {
+              "label": "Security Boundary",
+              "detail": "No /bin/sh, no apt, no curl, no root privileges",
+              "tag": "Hardened",
+              "accent": "emerald"
+            },
+            {
+              "label": "JVM Engine",
+              "detail": "Executes JarLauncher directly at PID 1",
+              "tag": "Runtime",
+              "accent": "amber"
+            },
+            {
+              "label": "Observability",
+              "detail": "kubectl debug ephemeral containers + JFR dumps",
+              "tag": "Ops",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Distroless removes bash, curl, and package managers completely. If an attacker gains remote execution, they cannot spawn a shell. You debug production issues using ephemeral containers and Java Flight Recorder.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b4-terminal-shell",
+          "kind": "terminal",
+          "title": "Inspecting Distroless Security",
+          "caption": "Why attackers cannot spawn interactive shells in Distroless",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Attempting interactive shell in Distroless fails"
+            },
+            {
+              "kind": "command",
+              "text": "docker run --rm gcr.io/distroless/java21-debian12:nonroot /bin/sh"
+            },
+            {
+              "kind": "error",
+              "text": "docker: Error response: exec: \"/bin/sh\": stat /bin/sh: no such file"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Debugging via Kubernetes ephemeral container"
+            },
+            {
+              "kind": "command",
+              "text": "kubectl debug -it pod/order-service --image=debian --target=order-service"
+            },
+            {
+              "kind": "success",
+              "text": "Targeting container \"order-service\". Shell attached to process namespace."
+            }
+          ],
+          "narration": "Attempting to launch slash bin slash sh inside Distroless immediately fails because no shell binary exists. For live troubleshooting, attach a temporary debug container to inspect the target container namespace.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Base Image Security Standard",
+          "takeaways": [
+            "musl in Alpine causes JNI & DNS bugs under heavy load",
+            "Distroless provides glibc compatibility with zero shell binaries",
+            "Debug locked containers using ephemeral debug containers or JFR"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Resolving Linux Exit Code 137 OOM kills →",
+          "narration": "Now you know how to choose secure runtime images. In Part 3, we reveal why Linux Exit Code 137 kills Java containers and how to align JVM heap limits.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-memory-alignment-and-oom",
+      "partTitle": "Container Resource Limits & Exit Code 137",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "JVM Memory Sizing • Part 3 of 4",
+          "headline": "Exit Code 137 killed your pod without stack traces.",
+          "highlightWord": "Exit Code 137",
+          "subline": "When native off-heap memory crosses cgroup limits, Linux sends SIGKILL instantly.",
+          "narration": "Exit Code 137 killed your Spring Boot pod without writing a single line of log output or stack trace. That silent termination means the Linux kernel OOM killer executed your container.",
+          "durationSec": 10,
+          "sfx": "error"
+        },
+        {
+          "id": "p3-b2-flow-memory",
+          "kind": "flow-diagram",
+          "title": "Cgroup Memory vs JVM Footprint",
+          "subtitle": "Why setting -Xmx equal to container limit causes OOMKill",
+          "nodes": [
+            {
+              "label": "Container Cgroup",
+              "detail": "Memory Ceiling (e.g. 2048 MiB hard limit)",
+              "tag": "Limit",
+              "accent": "purple"
+            },
+            {
+              "label": "Java Heap",
+              "detail": "-XX:MaxRAMPercentage=75.0 (1536 MiB Max)",
+              "tag": "Heap",
+              "accent": "emerald"
+            },
+            {
+              "label": "Native Off-Heap",
+              "detail": "Metaspace, Thread Stacks, CodeCache, DirectBuffers (512 MiB)",
+              "tag": "Native",
+              "accent": "amber"
+            },
+            {
+              "label": "Kernel OOM Killer",
+              "detail": "Sends SIGKILL (137) if total RSS breaches 2048 MiB",
+              "tag": "SIGKILL",
+              "accent": "sky"
+            }
+          ],
+          "narration": "Setting Xmx to your full container limit guarantees an OOM kill. The Java heap is only one part of total process memory. Metaspace, thread stacks, Code Cache, and direct buffers sit outside heap.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-env",
+          "kind": "code-spotlight",
+          "title": "Proportional Memory Sizing",
+          "filename": "Dockerfile",
+          "code": "FROM eclipse-temurin:21-jre-jammy\nWORKDIR /application\nENV JAVA_TOOL_OPTIONS=\"-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError\"\nUSER 10001:10001\nENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]",
+          "steps": [
+            {
+              "lines": [
+                3
+              ],
+              "badge": "MaxRAMPercentage=75.0",
+              "explanation": "Calculates Max Heap dynamically based on cgroup limit, leaving 25% for native Metaspace and thread stacks.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Configuring Max RAM Percentage to 75 leaves one quarter of container memory for off-heap overhead. Adding Exit On Out Of Memory Error prevents degraded services from hanging health checks.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-terminal-inspect",
+          "kind": "terminal",
+          "title": "Verifying Memory & Native Tracking",
+          "caption": "Inspecting cgroup detection and off-heap allocations",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Verify container limits detected by JVM"
+            },
+            {
+              "kind": "command",
+              "text": "docker run --rm --memory=2g eclipse-temurin:21-jre-jammy java -XshowSettings:system -version"
+            },
+            {
+              "kind": "output",
+              "text": "Memory Limit: 2.00G | Max. Heap Size: 1.50G (75.0%)"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Inspect active native memory layout using jcmd"
+            },
+            {
+              "kind": "command",
+              "text": "jcmd 1 VM.native_memory summary"
+            },
+            {
+              "kind": "success",
+              "text": "Total: reserved=2184MB, committed=1620MB | Thread Stacks: 140MB | Metaspace: 110MB"
+            }
+          ],
+          "narration": "Passing XshowSettings system lets you verify exact cgroup memory detection inside Docker. Run jcmd with native memory tracking to inspect Metaspace, thread stack, and Direct Byte Buffer consumption in staging.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Memory Limits Locked In",
+          "takeaways": [
+            "Exit Code 137 is a Linux kernel SIGKILL due to cgroup limit breach",
+            "Set -XX:MaxRAMPercentage=75.0 to reserve off-heap native headroom",
+            "Combine -XX:+ExitOnOutOfMemoryError with NMT to diagnose memory leaks"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Graceful SIGTERM shutdown & Docker Compose →",
+          "narration": "Memory limits are locked down. Up next in Part 4, we examine SIGTERM signal handling for graceful shutdown and Docker Compose development.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-sigterm-and-docker-compose",
+      "partTitle": "PID 1 Graceful Shutdown & Docker Compose",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Shutdown & Compose • Part 4 of 4",
+          "headline": "Container deployments are dropping active user requests.",
+          "highlightWord": "dropping active",
+          "subline": "Shell entrypoints swallow SIGTERM signals, causing Kubernetes to issue abrupt SIGKILL terminations.",
+          "narration": "When Kubernetes rolls out a new deployment, your active database transactions and customer HTTP requests are getting cut off mid-flight. Shell entrypoints swallow system signals and trigger abrupt SIGKILL terminations.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-flow-sigterm",
+          "kind": "flow-diagram",
+          "title": "SIGTERM Graceful Shutdown Flow",
+          "subtitle": "Draining in-flight HTTP requests before exit",
+          "nodes": [
+            {
+              "label": "Runtime SIGTERM",
+              "detail": "Container engine sends Signal 15 to PID 1",
+              "tag": "Signal",
+              "accent": "amber"
+            },
+            {
+              "label": "Exec-Form PID 1 JVM",
+              "detail": "Receives SIGTERM & triggers Spring shutdown hooks",
+              "tag": "PID 1",
+              "accent": "emerald"
+            },
+            {
+              "label": "Tomcat Web Server",
+              "detail": "Stops taking new TCP sockets; drains active threads",
+              "tag": "Drain",
+              "accent": "sky"
+            },
+            {
+              "label": "Clean Exit Code 0",
+              "detail": "Process exits before container grace period expires",
+              "tag": "Success",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Exec form puts the JVM directly at PID 1 so it receives SIGTERM instantly. The Spring shutdown hook stops new incoming HTTP requests while giving active database transactions time to commit cleanly.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-yaml",
+          "kind": "code-spotlight",
+          "title": "Configuring Graceful Shutdown",
+          "filename": "application.yml",
+          "code": "server:\n  shutdown: graceful\n\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 25s",
+          "steps": [
+            {
+              "lines": [
+                2
+              ],
+              "badge": "server.shutdown: graceful",
+              "explanation": "Instructs embedded Tomcat/Jetty to stop accepting incoming traffic and drain active threads.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                6
+              ],
+              "badge": "timeout-per-shutdown-phase",
+              "explanation": "Caps shutdown wait time comfortably below Kubernetes container termination grace period.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Setting server shutdown to graceful instructs Tomcat to drain active requests upon SIGTERM. Set timeout per shutdown phase to twenty five seconds so shutdown completes before Kubernetes sends SIGKILL.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-terminal-compose",
+          "kind": "terminal",
+          "title": "Docker Compose Dependency Health",
+          "caption": "Preventing startup connection failures with service_healthy",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Start local environment with healthcheck waiting"
+            },
+            {
+              "kind": "command",
+              "text": "docker compose up -d --build"
+            },
+            {
+              "kind": "output",
+              "text": "Container postgres Starting..."
+            },
+            {
+              "kind": "output",
+              "text": "Container postgres Waiting for health check..."
+            },
+            {
+              "kind": "success",
+              "text": "Container postgres Healthy"
+            },
+            {
+              "kind": "success",
+              "text": "Container order-service Started"
+            }
+          ],
+          "narration": "In Docker Compose, use condition service healthy under depends on. Plain container dependency only waits for process start, whereas healthchecks prevent Spring Boot from failing with connection refused during database initialization.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Production Containerized",
+          "takeaways": [
+            "Exec-form ENTRYPOINT delivers SIGTERM directly to PID 1",
+            "server.shutdown graceful prevents dropped requests during deployments",
+            "Docker Compose service_healthy healthchecks eliminate startup race conditions"
+          ],
+          "command": "git checkout topic/level-12/docker-and-containerization",
+          "nextPartTeaser": "Full guide + runnable lab at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered production Java containerization. Run git checkout topic slash level twelve slash docker and containerization to test the verified multi stage build lab yourself.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
