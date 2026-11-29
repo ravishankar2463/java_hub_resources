@@ -1,0 +1,529 @@
+{
+  "chapterId": "level-12/helm-package-management-in-k8s",
+  "level": "level-12",
+  "levelLabel": "Level 12",
+  "slug": "helm-package-management-in-k8s",
+  "chapterTitle": "Helm Package Management in K8s",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-12/helm-package-management-in-k8s",
+  "branchName": "topic/level-12/helm-package-management-in-k8s",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-helm-architecture-and-chart-anatomy",
+      "partTitle": "Helm v3 Architecture & Chart Anatomy",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Helm Architecture • Part 1 of 4",
+          "headline": "Raw Kubernetes YAML manifests cause severe drift.",
+          "highlightWord": "severe drift",
+          "subline": "Copying raw manifests across environments guarantees configuration bugs in production.",
+          "narration": "Copying raw Kubernetes manifests across environments guarantees configuration drift. Helm v3 solves this by packaging resources into versioned charts, separating template structure from environment configuration.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Helm v3 Client-Side Architecture",
+          "subtitle": "Template rendering occurs locally before hitting the cluster",
+          "nodes": [
+            {
+              "label": "Helm Chart & Overrides",
+              "detail": "Combines templates/ with values-prod.yaml",
+              "tag": "Input",
+              "accent": "sky"
+            },
+            {
+              "label": "Helm v3 CLI",
+              "detail": "Renders templates locally using Sprig engine",
+              "tag": "Render",
+              "accent": "amber"
+            },
+            {
+              "label": "kube-apiserver",
+              "detail": "Applies rendered manifests via RBAC",
+              "tag": "API",
+              "accent": "purple"
+            },
+            {
+              "label": "Release Secret",
+              "detail": "Stores revision state as gzipped Secret",
+              "tag": "State",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Helm v3 renders templates locally on your workstation using your kubeconfig credentials. It sends rendered manifests directly to the API server and records revision history inside base64 gzipped Kubernetes Secrets.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-compare",
+          "kind": "compare",
+          "title": "Helm v2 Tiller vs Helm v3 Security",
+          "top": {
+            "label": "Helm v2 (Legacy)",
+            "badge": "Security Risk",
+            "tone": "bad",
+            "code": "Tiller Pod -> ClusterAdmin RBAC -> Secret/ConfigMap",
+            "points": [
+              "Required cluster-wide admin rights",
+              "Multi-tenant security vulnerability"
+            ]
+          },
+          "bottom": {
+            "label": "Helm v3 (Modern Standard)",
+            "badge": "Client-Side",
+            "tone": "good",
+            "code": "Helm CLI -> User Kubeconfig RBAC -> Release Secret",
+            "points": [
+              "Zero server components installed",
+              "Uses native user RBAC permissions"
+            ]
+          },
+          "narration": "Helm v2 relied on Tiller, an in-cluster server pod requiring elevated permissions. Helm v3 completely removes Tiller, leveraging your workstation credentials and native role-based access control for superior multi-tenant security.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b4-code",
+          "kind": "code-spotlight",
+          "title": "Chart.yaml & Dependency Management",
+          "filename": "Chart.yaml",
+          "code": "apiVersion: v2\nname: order-service\ndescription: Order processing service\ntype: application\nversion: 1.4.0\nappVersion: \"2.8.3\"\n\ndependencies:\n  - name: postgresql\n    version: \"15.5.x\"\n    repository: \"oci://registry-1.docker.io/bitnamicharts\"\n    condition: postgresql.enabled",
+          "steps": [
+            {
+              "lines": [
+                5,
+                6
+              ],
+              "badge": "Chart vs App Version",
+              "explanation": "version is chart template SemVer; appVersion is your Spring Boot application container tag.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "badge": "Conditional Subchart",
+              "explanation": "condition lets devs toggle local dev DB while disabling subchart in production.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "In Chart dot yaml, version tracks template changes while appVersion tracks container tags. Setting a condition on subchart dependencies allows optional PostgreSQL for local testing while keeping production stateful databases separate.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "Helm v3 renders client-side with zero Tiller footprint",
+            "Release state resides in gzipped Kubernetes Secrets",
+            "Chart version and appVersion serve distinct roles"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Spring Boot JVM Templating & ConfigMap Restart Hacks →",
+          "narration": "That is Helm v3 architecture. Next in Part 2, we will cover Spring Boot JVM deployment templates, Actuator probes, and forcing pod restarts on config updates.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-spring-boot-templating-and-safety",
+      "partTitle": "Spring Boot Deployment Templating & Production Safety",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Spring Boot Templating • Part 2 of 4",
+          "headline": "ConfigMap updates won't restart your Spring Boot pods.",
+          "highlightWord": "won't restart",
+          "subline": "Pods run stale environment variables until an explicit template change occurs.",
+          "narration": "Updating a ConfigMap in Helm does not restart your Spring Boot pods. Because the deployment pod template remains unchanged, your application keeps running on stale configuration until a crash occurs.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-code",
+          "kind": "code-spotlight",
+          "title": "ConfigMap Checksum & HPA Safety",
+          "filename": "templates/deployment.yaml",
+          "code": "apiVersion: apps/v1\nkind: Deployment\nspec:\n  {{- if not .Values.autoscaling.enabled }}\n  replicas: {{ .Values.replicaCount }}\n  {{- end }}\n  template:\n    metadata:\n      annotations:\n        checksum/config: {{ include (print $.Template.BasePath \"/configmap.yaml\") . | sha256sum }}\n        app.kubernetes.io/managed-by: {{ .Release.Service }}",
+          "steps": [
+            {
+              "lines": [
+                4,
+                5,
+                6
+              ],
+              "badge": "HPA Replica Guard",
+              "explanation": "Omits replicas when HPA is enabled so Helm upgrades never reset autoscaled pod counts.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                9,
+                10,
+                11
+              ],
+              "badge": "Config Checksum",
+              "explanation": "sha256sum over configmap.yaml forces pod rolling update whenever config values change.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Fix this by adding a checksum annotation over configmap dot yaml. When config values change, the pod template hash changes, forcing a rolling update. Also guard replicas so Helm does not fight autoscalers.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b3-compare",
+          "kind": "compare",
+          "title": "Spring Boot 3 Actuator Probes",
+          "top": {
+            "label": "Single Liveness Probe",
+            "badge": "Risky Startup",
+            "tone": "bad",
+            "code": "livenessProbe:\n  httpGet:\n    path: /actuator/health\n  initialDelaySeconds: 30",
+            "points": [
+              "Slow bean init causes restart loops",
+              "No separation between readiness and crash state"
+            ]
+          },
+          "bottom": {
+            "label": "Startup + Liveness + Readiness",
+            "badge": "Production Ready",
+            "tone": "good",
+            "code": "startupProbe:\n  failureThreshold: 30\n  periodSeconds: 2\nreadinessProbe:\n  path: /actuator/health/readiness\nlivenessProbe:\n  path: /actuator/health/liveness",
+            "points": [
+              "Allows up to 60s for JVM startup",
+              "Failing readiness removes traffic without killing JVM"
+            ]
+          },
+          "narration": "Spring Boot 3 exposes distinct liveness and readiness endpoints. Adding a dedicated startup probe allows sixty seconds for JVM bean initialization, preventing Kubernetes from prematurely killing slow-starting containers.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b4-term",
+          "kind": "terminal",
+          "title": "Layering Values Files Right-to-Left",
+          "caption": "Deep merge hierarchy with CLI precedence",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Base values.yaml loaded first, values-prod.yaml overrides"
+            },
+            {
+              "kind": "command",
+              "text": "helm upgrade --install order-service ./order-service-chart \\"
+            },
+            {
+              "kind": "command",
+              "text": "  --namespace production -f ./values-prod.yaml \\"
+            },
+            {
+              "kind": "command",
+              "text": "  --set-string image.tag=a4f91e0c"
+            },
+            {
+              "kind": "comment",
+              "text": "# Note: Maps deep merge, but arrays completely replace!"
+            },
+            {
+              "kind": "success",
+              "text": "Release \"order-service\" has been upgraded. Status: DEPLOYED"
+            }
+          ],
+          "narration": "When running helm upgrade, base values load first, file flags deep-merge on top, and set-string flags win over everything. Remember that maps merge, while YAML arrays are completely replaced.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Part 2 Complete",
+          "takeaways": [
+            "checksum/config annotation forces pod rolling updates",
+            "Omit replicas spec when autoscaling is enabled",
+            "--set-string prevents git SHAs from parsing as floats"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Helm Lifecycle Hooks & Atomic Database Migrations →",
+          "narration": "You now have robust deployment templates. Coming up in Part 3, we will use Helm lifecycle hooks to run schema migrations safely before pod rollouts.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-lifecycle-hooks-and-migrations",
+      "partTitle": "Lifecycle Hooks & Atomic Database Migrations",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Lifecycle Hooks • Part 3 of 4",
+          "headline": "Running DB migrations on pod startup causes lock contention.",
+          "highlightWord": "lock contention",
+          "subline": "Five pods starting concurrently race for schema locks and time out.",
+          "narration": "Running Flyway schema migrations on pod startup breaks at scale. Rolling out five application pods concurrently creates database lock races and causes startup probes to time out during heavy migrations.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Helm Pre-Upgrade Hook Flow",
+          "subtitle": "Execute schema migrations before rolling out new application pods",
+          "nodes": [
+            {
+              "label": "helm upgrade --atomic",
+              "detail": "Triggers pre-upgrade release phase",
+              "tag": "Trigger",
+              "accent": "sky"
+            },
+            {
+              "label": "Flyway Migration Job",
+              "detail": "Runs pre-upgrade hook batch Job",
+              "tag": "Hook",
+              "accent": "amber"
+            },
+            {
+              "label": "Schema Update",
+              "detail": "Applies SQL scripts safely to DB",
+              "tag": "Database",
+              "accent": "purple"
+            },
+            {
+              "label": "Deployment Rollout",
+              "detail": "Deploys application pods after exit 0",
+              "tag": "Rollout",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Helm lifecycle hooks execute a dedicated migration Job before updating application pods. If the pre-upgrade migration succeeds, Helm rolls out new pods. If it fails, the entire upgrade aborts immediately.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code",
+          "kind": "code-spotlight",
+          "title": "templates/migration-job.yaml",
+          "filename": "templates/migration-job.yaml",
+          "code": "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: \"{{ include \\\"order-service.fullname\\\" . }}-migrate-{{ .Release.Revision }}\"\n  annotations:\n    \"helm.sh/hook\": pre-install,pre-upgrade\n    \"helm.sh/hook-weight\": \"-5\"\n    \"helm.sh/hook-delete-policy\": before-hook-creation,hook-succeeded\nspec:\n  template:\n    spec:\n      restartPolicy: Never",
+          "steps": [
+            {
+              "lines": [
+                6
+              ],
+              "badge": "helm.sh/hook",
+              "explanation": "Executes Job during pre-install and pre-upgrade lifecycle phases.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                8
+              ],
+              "badge": "hook-delete-policy",
+              "explanation": "Cleans up succeeded Jobs while retaining failed pods for troubleshooting logs.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Annotate the migration Job with helm dot sh slash hook set to pre-upgrade. Using hook-delete-policy set to hook-succeeded cleans up completed Jobs while preserving failed pods for log inspection.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-term",
+          "kind": "terminal",
+          "title": "Linting & Deploying with --atomic",
+          "caption": "Verify manifests before committing live cluster changes",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Lint chart and schema validation"
+            },
+            {
+              "kind": "command",
+              "text": "helm lint ./order-service-chart -f ./values-prod.yaml"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Test template rendering against strict K8s schemas"
+            },
+            {
+              "kind": "command",
+              "text": "helm template order-service ./order-service-chart | kubeconform -strict"
+            },
+            {
+              "kind": "comment",
+              "text": "# 3. Deploy atomically with automatic rollback on failure"
+            },
+            {
+              "kind": "command",
+              "text": "helm upgrade --install order-service ./order-service-chart --atomic --timeout 5m"
+            },
+            {
+              "kind": "success",
+              "text": "Release upgraded successfully and validated."
+            }
+          ],
+          "narration": "Always lint charts and validate rendered manifests with kubeconform before deploying. Passing atomic and timeout to helm upgrade guarantees automatic rollback if pods fail readiness checks within five minutes.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Part 3 Complete",
+          "takeaways": [
+            "Pre-upgrade hooks isolate DB migrations from pod startup",
+            "hook-delete-policy preserves logs on failed migration jobs",
+            "--atomic triggers automatic rollback if pods fail probes"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Fleet Management with Library Charts & Rollbacks →",
+          "narration": "Hooks make deployments predictable. In Part 4, we will learn how to standardize dozens of microservices using Helm Library Charts and perform manual rollbacks.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-fleet-management-and-rollbacks",
+      "partTitle": "Fleet Management with Library Charts & Atomic Rollbacks",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Fleet Management • Part 4 of 4",
+          "headline": "Maintaining Helm templates across 50 microservices is a nightmare.",
+          "highlightWord": "is a nightmare",
+          "subline": "Duplicating deployment YAML across repositories breeds maintenance collapse.",
+          "narration": "Copying deployment templates across 50 microservices creates severe maintenance debt. Helm Library Charts solve this by centralizing Kubernetes boilerplate into reusable templates across your entire microservice fleet.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Library Chart Architecture",
+          "subtitle": "Centralized standard templates shared across application charts",
+          "nodes": [
+            {
+              "label": "spring-boot-common",
+              "detail": "type: library chart with shared helpers",
+              "tag": "Library",
+              "accent": "purple"
+            },
+            {
+              "label": "order-service",
+              "detail": "Application chart with minimal template",
+              "tag": "App 1",
+              "accent": "sky"
+            },
+            {
+              "label": "payment-service",
+              "detail": "Application chart referencing library",
+              "tag": "App 2",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "A Library Chart exports named templates for deployments, services, and security defaults. Application charts declare the library as a dependency and render complete Kubernetes manifests using a single template include line.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code",
+          "kind": "code-spotlight",
+          "title": "One-Line Microservice Templates",
+          "filename": "templates/deployment.yaml",
+          "code": "{{- include \"spring-boot-common.deployment\" . -}}\n\n# Chart.yaml dependency declaration\napiVersion: v2\nname: order-service\ntype: application\nversion: 1.0.0\ndependencies:\n  - name: spring-boot-common\n    version: \"2.4.x\"\n    repository: \"oci://ghcr.io/acme-commerce/charts\"",
+          "steps": [
+            {
+              "lines": [
+                1
+              ],
+              "badge": "Single Include Line",
+              "explanation": "Delegates all deployment manifest generation to the centralized library chart.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                8,
+                9,
+                10
+              ],
+              "badge": "Library Dependency",
+              "explanation": "Versioned OCI dependency ensures fleet-wide standard security and monitoring.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "In your microservice chart, deployment dot yaml requires just one line calling spring-boot-common dot deployment. Updating security flags or JVM settings across fifty services requires updating only the shared library chart.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-term",
+          "kind": "terminal",
+          "title": "Auditing History & Manual Rollbacks",
+          "caption": "Rollbacks generate new revisions for clear audit trails",
+          "lines": [
+            {
+              "kind": "command",
+              "text": "helm history order-service -n production"
+            },
+            {
+              "kind": "output",
+              "text": "REVISION  STATUS      CHART                APP VERSION  DESCRIPTION"
+            },
+            {
+              "kind": "output",
+              "text": "1         superseded  order-service-1.3.0  2.8.2        Install complete"
+            },
+            {
+              "kind": "output",
+              "text": "2         deployed    order-service-1.4.0  2.8.3        Upgrade complete"
+            },
+            {
+              "kind": "command",
+              "text": "helm rollback order-service 1 -n production --wait"
+            },
+            {
+              "kind": "success",
+              "text": "Rollback release order-service to revision 1 complete -> revision 3 created."
+            }
+          ],
+          "narration": "If a release passes readiness but shows latency bugs, check revision history and run helm rollback. Rolling back creates a new revision from revision 1, preserving a complete audit history.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Helm Mastery Unlocked!",
+          "takeaways": [
+            "Library charts standardize fleet templates with zero duplication",
+            "Rollbacks create new revisions for complete audit trails",
+            "Atomic deployments ensure cluster stability on failure"
+          ],
+          "command": "git checkout topic/level-12/helm-package-management-in-k8s",
+          "nextPartTeaser": "Full guide + hands-on lab at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered Helm package management for Spring Boot. Checkout the companion branch to test the hands-on Helm chart and verification scripts in your own cluster.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
