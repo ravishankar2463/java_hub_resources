@@ -1,0 +1,557 @@
+{
+  "chapterId": "level-14/multi-agent-orchestration-and-autonomous-systems",
+  "level": "level-14",
+  "levelLabel": "Level 14",
+  "slug": "multi-agent-orchestration-and-autonomous-systems",
+  "chapterTitle": "Multi-Agent Orchestration and Autonomous Systems",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-14/multi-agent-orchestration-and-autonomous-systems",
+  "branchName": "topic/level-14/multi-agent-orchestration-and-autonomous-systems",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-bounded-react-loops",
+      "partTitle": "Engineering Bounded ReAct Control Loops in Java 21",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Agent Control Loops • Part 1 of 4",
+          "headline": "Unbounded AI loops can burn thousands of dollars in minutes.",
+          "highlightWord": "burn thousands",
+          "subline": "Relying on an LLM to decide when to stop is an operational disaster.",
+          "narration": "Unbounded while loops calling LLMs will burn through your token budget when downstream services lag. Relying on a model to stop itself is a massive operational risk.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Bounded ReAct Control Architecture",
+          "subtitle": "Interleaving perception, reasoning, policy checks, and observations",
+          "nodes": [
+            {
+              "label": "User Goal & State",
+              "detail": "Combines system prompt with active working context",
+              "tag": "Input",
+              "accent": "sky"
+            },
+            {
+              "label": "Execution Budget Check",
+              "detail": "Enforces iteration limit, wall-clock time, and token ceiling",
+              "tag": "Boundary",
+              "accent": "amber"
+            },
+            {
+              "label": "LLM Reasoning Step",
+              "detail": "Evaluates state and decides next tool call or final answer",
+              "tag": "Reasoning",
+              "accent": "purple"
+            },
+            {
+              "label": "Tool Calling Manager",
+              "detail": "Executes local Java method and appends output to history",
+              "tag": "Action",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "The ReAct loop interleaves perception, reasoning, and tool execution. Evaluating wall-clock deadlines and cumulative token usage before every turn guarantees strict control in Java code.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-react",
+          "kind": "code-spotlight",
+          "title": "Deterministic ReAct Loop in Java",
+          "filename": "BoundedReActAgent.java",
+          "code": "ToolCallingChatOptions options = ToolCallingChatOptions.builder()\n    .toolCallbacks(ToolCallbacks.from(toolBean))\n    .internalToolExecutionEnabled(false)\n    .build();\nwhile (iterations < budget.maxIterations()) {\n    if (Instant.now().isAfter(deadline)) return AgentRunResult.aborted(\"Timeout\");\n    iterations++;\n    ChatResponse response = chatModel.call(new Prompt(history, options));\n    totalTokens += response.getMetadata().getUsage().getTotalTokens();\n    if (totalTokens > budget.maxTokens()) return AgentRunResult.aborted(\"Token limit\");\n    if (!response.hasToolCalls()) return AgentRunResult.completed(output);\n    toolCallingManager.executeToolCalls(prompt, response);\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3
+              ],
+              "badge": "internalToolExecutionEnabled(false)",
+              "explanation": "Disables Spring AI default recursion so Java code retains total control over every turn.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                5,
+                6,
+                8,
+                9
+              ],
+              "badge": "Deterministic Guards",
+              "explanation": "Enforces hard wall-clock limits and sums token counts across iterations.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                10,
+                11
+              ],
+              "badge": "Controlled Handoff",
+              "explanation": "Returns structured result on final completion or executes tool step explicitly.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "By setting internal tool execution enabled to false, Java takes direct control of the loop. We enforce hard caps on iterations, duration, and token usage across turns.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-term-loop",
+          "kind": "terminal",
+          "title": "Detecting Stalled Agent Loops",
+          "caption": "Aborting repeated tool signatures before rate limits trigger",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Running agent loop with 45s wall-clock limit and 25k token budget"
+            },
+            {
+              "kind": "command",
+              "text": "mvn test -Dtest=BoundedReActAgentTest"
+            },
+            {
+              "kind": "output",
+              "text": "[INFO] Turn 1: tool checkPodStatus(service=checkout)"
+            },
+            {
+              "kind": "output",
+              "text": "[INFO] Turn 2: tool checkPodStatus(service=checkout)"
+            },
+            {
+              "kind": "error",
+              "text": "[WARN] Repeated tool signature detected 3 times: checkPodStatus"
+            },
+            {
+              "kind": "success",
+              "text": "[INFO] AgentRunResult[completed=false, reason='Repeated tool call']"
+            }
+          ],
+          "narration": "When the model gets stuck invoking identical arguments, our duplicate signature detector aborts the run cleanly before hitting external rate limits or runaway token billing.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "Disable internal tool execution to drive loop in Java",
+            "Enforce iteration, duration, and token budget ceilings",
+            "Detect repeated tool signatures to abort stuck loops"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Short-term working memory vs episodic vector memory →",
+          "narration": "That is bounded control. In Part 2, we split short-term session state from long-term episodic vector storage.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-short-vs-long-term-memory",
+      "partTitle": "Short-Term Working Memory vs Long-Term Vector Memory",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Agent Memory • Part 2 of 4",
+          "headline": "Dumping 8,000 log lines into context destroys model attention.",
+          "highlightWord": "destroys attention",
+          "subline": "Agents require strict tiering between active session state and long-term vector facts.",
+          "narration": "Dumping thousands of log lines directly into context windows destroys model attention. Production systems demand strict separation between working memory and episodic recall.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-compare-mem",
+          "kind": "compare",
+          "title": "Working Memory vs. Episodic Memory",
+          "top": {
+            "label": "Short-Term Working Memory",
+            "badge": "MessageWindowChatMemory",
+            "tone": "neutral",
+            "code": "MessageWindowChatMemory.builder()\n    .chatMemoryRepository(repository)\n    .maxMessages(12)\n    .build();",
+            "points": [
+              "Holds fixed sliding window of active turns",
+              "Attached dynamically via CONVERSATION_ID"
+            ]
+          },
+          "bottom": {
+            "label": "Long-Term Episodic Memory",
+            "badge": "VectorStore",
+            "tone": "good",
+            "code": "vectorStore.similaritySearch(\n    SearchRequest.builder()\n        .query(promptText).topK(3)\n        .filterExpression(\"tenantId == 'acme'\")\n        .build()\n);",
+            "points": [
+              "Stores distilled findings across past runs",
+              "Filtered strictly by tenant metadata"
+            ]
+          },
+          "narration": "Working memory holds recent turns inside a sliding window. Episodic memory uses vector similarity search to fetch distilled findings from past incidents without context bloat.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-code-memory",
+          "kind": "code-spotlight",
+          "title": "Hybrid Memory Service Setup",
+          "filename": "HybridMemoryAgentService.java",
+          "code": "public class HybridMemoryAgentService {\n    public String investigate(String convId, String tenantId, String prompt) {\n        List<Document> pastLessons = vectorStore.similaritySearch(\n            SearchRequest.builder().query(prompt).topK(3)\n                .filterExpression(\"tenantId == '\" + tenantId + \"'\")\n                .build());\n        return chatClient.prompt()\n            .user(\"Past context: \" + pastLessons + \"\\nQuery: \" + prompt)\n            .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, convId))\n            .call().content();\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4,
+                5,
+                6
+              ],
+              "badge": "Vector Search",
+              "explanation": "Queries vector store for top 3 historical lessons scoped to the active tenant.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                7,
+                8
+              ],
+              "badge": "Prompt Composition",
+              "explanation": "Injects compact long-term context directly into the user message prompt.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                9
+              ],
+              "badge": "ChatMemory Advisor",
+              "explanation": "Binds sliding working memory window using conversation ID advisor parameter.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "We retrieve tenant-isolated episodic memories from Vector Store while binding short-term session history with Chat Memory. Combining both keeps prompts compact and context focused.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-term-memory",
+          "kind": "terminal",
+          "title": "Inspecting Ephemeral Vector Context",
+          "caption": "Filtering historical memories without overflowing sliding window",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Querying VectorStore episodic memory for tenant acme"
+            },
+            {
+              "kind": "command",
+              "text": "curl -X POST http://localhost:8080/api/investigate -d '{\"tenant\":\"acme\"}'"
+            },
+            {
+              "kind": "output",
+              "text": "[MEMORY] Recalled doc ID inc-402: High DB connections after rollout"
+            },
+            {
+              "kind": "output",
+              "text": "[MEMORY] Recalled doc ID inc-811: Memory leak in connection pool"
+            },
+            {
+              "kind": "success",
+              "text": "[ATTACH] Loaded 12 chat messages + 2 episodic memories into prompt"
+            }
+          ],
+          "narration": "Notice how vector searches isolate documents by tenant ID. Truncating raw tool logs at the boundaries prevents context windows from filling up on turn two.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Part 2 Locked In",
+          "takeaways": [
+            "Use MessageWindowChatMemory for session continuity",
+            "Scope VectorStore similarity search strictly by tenantId",
+            "Truncate large tool payloads before appending to state"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Supervisor-worker and evaluator-critic topologies →",
+          "narration": "That is memory separation. In Part 3, we replace massive monolithic agents with specialized supervisor worker topologies.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-multi-agent-topologies",
+      "partTitle": "Supervisor-Worker and Evaluator-Critic Topologies",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Agent Topologies • Part 3 of 4",
+          "headline": "Giving one agent 25 tools causes total hallucination.",
+          "highlightWord": "total hallucination",
+          "subline": "Split monolithic agents into narrow domain specialists governed by a supervisor.",
+          "narration": "Handing one single agent twenty-five tools causes total tool hallucination. Splitting domain tools across focused workers backed by an independent critic fixes reliability.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-flow-topo",
+          "kind": "flow-diagram",
+          "title": "Supervisor-Worker & Critic Topology",
+          "subtitle": "Directed execution graph with typed entity handoffs",
+          "nodes": [
+            {
+              "label": "Incident Supervisor",
+              "detail": "Receives alert and dispatches focused diagnostic sub-tasks",
+              "tag": "Orchestrator",
+              "accent": "sky"
+            },
+            {
+              "label": "Specialized Workers",
+              "detail": "Database & K8s agents holding 2 to 4 tools each",
+              "tag": "Workers",
+              "accent": "amber"
+            },
+            {
+              "label": "Plan Synthesizer",
+              "detail": "Combines diagnostic records into draft remediation plan",
+              "tag": "Planner",
+              "accent": "purple"
+            },
+            {
+              "label": "Critic / Evaluator",
+              "detail": "Validates proposed plan in fresh context against safety rules",
+              "tag": "Gatekeeper",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "The supervisor dispatches diagnostic sub-tasks to narrow worker agents. A planner agent synthesizes findings into a draft plan, which an independent critic evaluates in a clean context window.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-multi",
+          "kind": "code-spotlight",
+          "title": "Worker Handoffs & Critic Review",
+          "filename": "IncidentOrchestrator.java",
+          "code": "public VerifiedRemediation triage(String service, Map<String, Object> ctx) {\n    WorkerFinding db = dbWorker.prompt().user(\"Check locks: \" + service)\n        .toolContext(ctx).call().entity(WorkerFinding.class);\n    WorkerFinding k8s = k8sWorker.prompt().user(\"Check OOM: \" + service)\n        .toolContext(ctx).call().entity(WorkerFinding.class);\n    RemediationPlan plan = planner.prompt().user(db + \" \" + k8s)\n        .call().entity(RemediationPlan.class);\n    CriticVerdict verdict = critic.prompt().user(\"Plan: \" + plan)\n        .call().entity(CriticVerdict.class);\n    if (verdict.approved()) return new VerifiedRemediation(plan, true);\n    return new VerifiedRemediation(plan, false);\n}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "badge": "Parallel Worker Calls",
+              "explanation": "Executes domain workers with isolated tools and extracts structured records.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                6,
+                7
+              ],
+              "badge": "Plan Synthesis",
+              "explanation": "Synthesizes raw worker diagnostics into a typed remediation plan record.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                8,
+                9,
+                10,
+                11
+              ],
+              "badge": "Evaluator-Optimizer",
+              "explanation": "Validates plan against safety rules in fresh context window before sign-off.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "We clone ChatClient builders to assign minimal toolsets per worker. Extracting typed Java records allows deterministic orchestration and lets an unbiassed critic review the final plan.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-compare-topo",
+          "kind": "compare",
+          "title": "Monolithic Agent vs. Supervisor DAG",
+          "top": {
+            "label": "Monolithic Multi-Tool Agent",
+            "badge": "High Error Rate",
+            "tone": "bad",
+            "code": "// 1 LLM + 25 tools in context\nchatClient.prompt()\n    .tools(k8s, db, git, slack, jira...)\n    .call();",
+            "points": [
+              "Confuses argument types across tools",
+              "Huge system prompt consumes token budget"
+            ]
+          },
+          "bottom": {
+            "label": "Supervisor Worker DAG",
+            "badge": "High Precision",
+            "tone": "good",
+            "code": "// Narrow workers + Java DAG\nWorkerFinding db = dbWorker.call();\nWorkerFinding k8s = k8sWorker.call();\nVerifiedRemediation plan = critic.review(db, k8s);",
+            "points": [
+              "Workers hold 2 to 4 focused tools each",
+              "Deterministic Java orchestrates sub-tasks"
+            ]
+          },
+          "narration": "Monolithic agents frequently confuse arguments when overwhelmed with tools. Isolated worker topologies restrict each agent to two or three domain tools, dramatically increasing precision.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Part 3 Locked In",
+          "takeaways": [
+            "Clone ChatClient builders to isolate tools per worker",
+            "Use typed record entities for inter-agent data passing",
+            "Run critic evaluation in clean context window"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Tiered human-in-the-loop safeguards & state machines →",
+          "narration": "That is topology design. In Part 4, we enforce human in the loop gateways and examine when Java state machines beat agents.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-human-in-the-loop-safeguards",
+      "partTitle": "Tiered Human-in-the-Loop Safeguards & State Machine Boundaries",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Production Safety • Part 4 of 4",
+          "headline": "Prompt instructions will never prevent an LLM from dropping tables.",
+          "highlightWord": "never prevent",
+          "subline": "Enforce tool permissions in hard Java code before execution takes place.",
+          "narration": "Prompt instructions will never stop a compromised LLM from dropping tables. Tool execution rules belong in hard Java code outside the model.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-compare-safety",
+          "kind": "compare",
+          "title": "Prompt Instructions vs. Tiered Java Gateway",
+          "top": {
+            "label": "System Prompt Instructions",
+            "badge": "Vulnerable",
+            "tone": "bad",
+            "code": "// Easily bypassed by prompt injection!\n.defaultSystem(\"Do not delete production tables or mutate DNS!\")",
+            "points": [
+              "Prompt injection overrides system rules",
+              "Zero runtime safety guarantees"
+            ]
+          },
+          "bottom": {
+            "label": "Java Tiered Action Gateway",
+            "badge": "Bulletproof",
+            "tone": "good",
+            "code": "switch (action.tier()) {\n    case READ_ONLY -> execute();\n    case HIGH_RISK_MUTATION -> requireHumanSignoff();\n    case BLOCKED_DESTRUCTIVE -> blockAction();\n}",
+            "points": [
+              "Hard-coded risk tiers evaluated in Java",
+              "Asynchronous approval via Slack or Temporal"
+            ]
+          },
+          "narration": "Relying on LLM system prompts to block dangerous commands fails under prompt injection. A deterministic Java gateway evaluates risk tiers before any tool method executes.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-gateway",
+          "kind": "code-spotlight",
+          "title": "Tiered Action Gateway Pattern",
+          "filename": "TieredActionGateway.java",
+          "code": "public ActionDecision submitAction(String name, Map<String, Object> args) {\n    RegisteredAction action = actions.get(name);\n    return switch (action.tier()) {\n        case READ_ONLY -> new ActionDecision.Executed(action.executor().execute(args));\n        case HIGH_RISK_MUTATION -> {\n            String id = \"APR-\" + UUID.randomUUID();\n            approvalRepo.save(new PendingApproval(id, name, args));\n            yield new ActionDecision.PendingHumanApproval(id, \"Needs signoff\");\n        }\n        case BLOCKED_DESTRUCTIVE -> new ActionDecision.Blocked(\"Prohibited!\");\n    };\n}",
+          "steps": [
+            {
+              "lines": [
+                4
+              ],
+              "badge": "READ_ONLY Tier",
+              "explanation": "Executes read query immediately and logs audit metadata to stream.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "badge": "HIGH_RISK_MUTATION",
+              "explanation": "Creates pending ticket and dispatches asynchronous sign-off request.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                10
+              ],
+              "badge": "BLOCKED_DESTRUCTIVE",
+              "explanation": "Hard blocks destructive operations unconditionally, ignoring LLM attempts.",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Java pattern matching routes tools by risk tier. Read-only queries execute instantly, high-risk mutations create durable approval requests, and destructive actions are hard blocked.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-term-audit",
+          "kind": "terminal",
+          "title": "Action Gateway Audit Log Output",
+          "caption": "Intercepting high-risk deployment mutation and creating HITL ticket",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Intercepting dangerous tool invocation"
+            },
+            {
+              "kind": "command",
+              "text": "curl -X POST http://localhost:8080/api/actions -d '{\"action\":\"rollbackDeployment\"}'"
+            },
+            {
+              "kind": "output",
+              "text": "[GATEWAY] Risk Tier identified: HIGH_RISK_MUTATION"
+            },
+            {
+              "kind": "output",
+              "text": "[HITL] PendingApproval ticket created: APR-491a-88bc"
+            },
+            {
+              "kind": "success",
+              "text": "[DECISION] Returned PendingHumanApproval to orchestrator"
+            }
+          ],
+          "narration": "Our gateway automatically flags high-risk mutations, logs audit metadata, and dispatches an asynchronous human sign-off request without blocking thread execution.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Level 14 Complete!",
+          "takeaways": [
+            "Classify tool risk tiers outside LLM reasoning scope",
+            "Use async Human-in-the-Loop approvals for mutations",
+            "git checkout topic/level-14/multi-agent-orchestration-and-autonomous-systems"
+          ],
+          "command": "git checkout topic/level-14/multi-agent-orchestration-and-autonomous-systems",
+          "nextPartTeaser": "Explore the full guide at https://ravishankar2463.github.io/java_hub/roadmap/level-14/multi-agent-orchestration-and-autonomous-systems",
+          "narration": "You just mastered multi-agent orchestration and autonomous safeguards. Run git checkout topic/level-14/multi-agent-orchestration-and-autonomous-systems to run the Java 21 test suite.",
+          "durationSec": 10,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
