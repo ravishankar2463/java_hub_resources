@@ -1,0 +1,555 @@
+{
+  "chapterId": "level-10/stateful-stream-processing-with-kafka-streams",
+  "level": "level-10",
+  "levelLabel": "Level 10",
+  "slug": "stateful-stream-processing-with-kafka-streams",
+  "chapterTitle": "Stateful Stream Processing with Kafka Streams",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-10/stateful-stream-processing-with-kafka-streams",
+  "branchName": "topic/level-10/stateful-stream-processing-with-kafka-streams",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-kafka-streams-architecture-and-duality",
+      "partTitle": "Kafka Streams Architecture & Stream-Table Duality",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Kafka Streams Architecture • Part 1 of 4",
+          "headline": "External database lookups kill streaming throughput.",
+          "highlightWord": "kill streaming throughput",
+          "subline": "Network hops and DB connection pools turn real-time aggregations into a massive bottleneck.",
+          "narration": "External database lookups kill stream processing throughput under high load. Kafka Streams embeds partitioned local state directly into your Java app using RocksDB and Kafka changelog topics.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Embedded Stream Task Topology",
+          "subtitle": "No separate cluster needed—runs inside your JVM microservice",
+          "nodes": [
+            {
+              "label": "Kafka Input Topic",
+              "detail": "Partitioned crypto-trades topic feeding events",
+              "tag": "Source",
+              "accent": "sky"
+            },
+            {
+              "label": "JVM Stream Task",
+              "detail": "Owned task processing input partition in memory",
+              "tag": "Task 0",
+              "accent": "amber"
+            },
+            {
+              "label": "Local RocksDB Store",
+              "detail": "Off-heap state on SSD with zero network hops",
+              "tag": "State Store",
+              "accent": "purple"
+            },
+            {
+              "label": "Kafka Changelog Topic",
+              "detail": "Compacted backup topic securing durability",
+              "tag": "Fault Tolerance",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Kafka Streams runs inside your JVM microservice as stream tasks. Each task owns a local RocksDB store on SSD, backing up mutations to a compacted Kafka changelog topic.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-compare",
+          "kind": "compare",
+          "title": "Stream-Table Duality",
+          "top": {
+            "label": "KStream",
+            "badge": "Append Log",
+            "tone": "neutral",
+            "code": "acct-42 -> +50\nacct-42 -> +75",
+            "points": [
+              "Sequence of independent historical facts",
+              "INSERT semantics across time"
+            ]
+          },
+          "bottom": {
+            "label": "KTable",
+            "badge": "Materialized View",
+            "tone": "good",
+            "code": "acct-42 -> +125\nacct-42 -> null (tombstone delete)",
+            "points": [
+              "Partitioned state snapshot per key",
+              "UPSERT and tombstone DELETE semantics"
+            ]
+          },
+          "narration": "KStream represents an append-only stream of independent event records. KTable acts as a partitioned materialized view with update and delete semantics, while GlobalKTable replicates reference data to every node.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b4-code-duality",
+          "kind": "code-spotlight",
+          "title": "Defining KStream, KTable & GlobalKTable",
+          "filename": "TopologyConfig.java",
+          "code": "KStream<String, OrderEvent> orders = builder.stream(\n    \"orders\", Consumed.with(Serdes.String(), orderSerde)\n);\n\nKTable<String, Profile> profiles = builder.table(\n    \"profiles\", Consumed.with(Serdes.String(), profileSerde)\n);\n\nGlobalKTable<String, FXRate> fxRates = builder.globalTable(\n    \"fx-rates\", Consumed.with(Serdes.String(), fxSerde)\n);",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3
+              ],
+              "badge": "KStream (Events)",
+              "explanation": "Reads raw append-only input records into a stateless or stateful event stream.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                5,
+                6,
+                7
+              ],
+              "badge": "KTable (Partitioned)",
+              "explanation": "Materializes latest value per key into local RocksDB partition.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                9,
+                10,
+                11
+              ],
+              "badge": "GlobalKTable (Replicated)",
+              "explanation": "Replicates all partitions to every app instance for cross-key joins.",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Use builder dot stream for raw event logs, builder dot table for partitioned state stores, and builder dot globalTable when every task needs a complete copy of reference data.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Architecture Mastered",
+          "takeaways": [
+            "Kafka Streams runs inside your JVM microservice",
+            "KStream = append log; KTable = partitioned view",
+            "GlobalKTable replicates reference data to all nodes"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Why RocksDB triggers silent Kubernetes OOMKilled crashes ->",
+          "narration": "That is the core architecture. In Part 2, we will look into why RocksDB off-heap memory causes Kubernetes to silently terminate your pods.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-rocksdb-offheap-memory-and-standbys",
+      "partTitle": "RocksDB Memory Sizing & Standby Replicas",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "RocksDB Tuning • Part 2 of 4",
+          "headline": "Your Kubernetes pod gets OOMKilled at 40% JVM heap.",
+          "highlightWord": "OOMKilled at 40%",
+          "subline": "JVM -Xmx flags do NOT limit off-heap C++ memory allocated by RocksDB stores.",
+          "narration": "Your Kubernetes pod gets OOMKilled even though your JVM heap usage stays at fifty percent. The culprit is off-heap native memory allocated by RocksDB.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-compare-memory",
+          "kind": "compare",
+          "title": "Default vs. Shared RocksDB Memory",
+          "top": {
+            "label": "Default RocksDB Setup",
+            "badge": "❌ OOM Risk",
+            "tone": "bad",
+            "code": "32 tasks x 2 stores = 64 RocksDB instances\nEach creates independent BlockCache + WriteBuffers",
+            "points": [
+              "Unbounded native C++ allocation",
+              "Linux kernel kills pod despite low JVM heap"
+            ]
+          },
+          "bottom": {
+            "label": "Shared ConfigSetter",
+            "badge": "✅ Bounded RAM",
+            "tone": "good",
+            "code": "LRUCache sharedCache = new LRUCache(512MB);\nWriteBufferManager wbm = new WriteBufferManager(256MB, sharedCache);",
+            "points": [
+              "All store instances share one off-heap pool",
+              "Predictable container cgroup memory cap"
+            ]
+          },
+          "narration": "By default, every stream task creates independent RocksDB caches, multiplying native memory usage across partitions. A custom config setter shares a single LRU cache and write buffer manager across the JVM.",
+          "durationSec": 14,
+          "sfx": "error"
+        },
+        {
+          "id": "p2-b3-code-rocks",
+          "kind": "code-spotlight",
+          "title": "Bounding RocksDB Off-Heap Memory",
+          "filename": "BoundedMemoryRocksDBConfigSetter.java",
+          "code": "public class BoundedMemoryRocksDBConfigSetter implements RocksDBConfigSetter {\n    private static final Cache SHARED_CACHE = new LRUCache(512L * 1024 * 1024, -1, false);\n    private static final WriteBufferManager WBM = new WriteBufferManager(256L * 1024 * 1024, SHARED_CACHE);\n\n    @Override\n    public void setConfig(String storeName, Options options, Map<String, Object> configs) {\n        BlockBasedTableConfig tableConfig = (BlockBasedTableConfig) options.tableFormatConfig();\n        tableConfig.setBlockCache(SHARED_CACHE);\n        tableConfig.setCacheIndexAndFilterBlocks(true);\n        options.setWriteBufferManager(WBM);\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3
+              ],
+              "badge": "Shared Static Cache & WBM",
+              "explanation": "Creates single 512MB off-heap cache shared by all RocksDB instances in the JVM.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                7,
+                8,
+                9
+              ],
+              "badge": "Index & Filter Charging",
+              "explanation": "Forces index/filter blocks to charge memory against the shared budget.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Implement RocksDBConfigSetter to define a shared static LRUCache and WriteBufferManager. This forces all RocksDB instances to share one bounded off-heap memory pool, preventing container eviction.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-term-standby",
+          "kind": "terminal",
+          "title": "Fast Recovery with Standby Replicas",
+          "caption": "Cut failover restore times from minutes to seconds",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Configure warm shadow copies of state stores on standby instances"
+            },
+            {
+              "kind": "command",
+              "text": "num.standby.replicas=1"
+            },
+            {
+              "kind": "comment",
+              "text": "# Register endpoint for state store HTTP queries"
+            },
+            {
+              "kind": "command",
+              "text": "application.server=pod-host-1.cluster.local:8080"
+            },
+            {
+              "kind": "output",
+              "text": "State store recovery: Active standby takeover completed in 1.2s"
+            },
+            {
+              "kind": "success",
+              "text": "✓ Cold changelog replay skipped"
+            }
+          ],
+          "narration": "Enable standby replicas in your application properties to keep warm shadow state stores on backup pods. When an instance fails, failover completes in seconds instead of minutes.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "RocksDB Off-Heap Locked In",
+          "takeaways": [
+            "RocksDB allocates off-heap native memory outside Xmx",
+            "Custom RocksDBConfigSetter caps container memory",
+            "Standby replicas cut failover times to seconds"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Event time windowing and suppressing duplicate alerts ->",
+          "narration": "Now your state stores are rock solid. In Part 3, we will master time-windowed aggregations and stop downstream alert spam.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-windowing-and-suppression",
+      "partTitle": "Windowing Operations & Alert Suppression",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Windowing & Grace Periods • Part 3 of 4",
+          "headline": "Why is your window pipeline emitting 50 duplicate alerts?",
+          "highlightWord": "50 duplicate alerts",
+          "subline": "Unsuppressed intermediate updates flood downstream topics on every cache commit.",
+          "narration": "A high-volume streaming pipeline emits dozens of duplicate alert notifications for a single five-minute window. You need window suppression driven by event time.",
+          "durationSec": 9,
+          "sfx": "error"
+        },
+        {
+          "id": "p3-b2-compare-windows",
+          "kind": "compare",
+          "title": "Hopping vs. Sliding Windows",
+          "top": {
+            "label": "Hopping Windows",
+            "badge": "Fixed Interval",
+            "tone": "neutral",
+            "code": "Size: 5 min | Advance: 1 min\nWindows: [10:00-10:05], [10:01-10:06]",
+            "points": [
+              "Fixed boundaries aligned to epoch clock ticks",
+              "Events fall into multiple overlapping windows"
+            ]
+          },
+          "bottom": {
+            "label": "Sliding Windows",
+            "badge": "Event Driven",
+            "tone": "good",
+            "code": "Time difference: 2 min\nNew window created ONLY when records arrive",
+            "points": [
+              "Anchored strictly to record event timestamps",
+              "Ideal for continuous anomaly detection"
+            ]
+          },
+          "narration": "Hopping windows use fixed time boundaries advancing by fixed steps. Sliding windows anchor boundaries to actual record timestamps, evaluating events that fall within a specified time difference.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-suppress",
+          "kind": "code-spotlight",
+          "title": "Tumbling Windows with Suppression",
+          "filename": "CryptoVolumeTopology.java",
+          "code": "TimeWindows fiveMinTumbling = TimeWindows.ofSizeAndGrace(\n    Duration.ofMinutes(5), Duration.ofMinutes(1)\n);\nKTable<Windowed<String>, BigDecimal> volume = trades\n    .groupBy((k, trade) -> trade.symbol(), Grouped.with(Serdes.String(), tradeSerde))\n    .windowedBy(fiveMinTumbling)\n    .aggregate(\n        () -> BigDecimal.ZERO,\n        (symbol, trade, agg) -> agg.add(trade.amount()),\n        Materialized.as(\"crypto-volume-store\")\n    )\n    .suppress(Suppressed.untilWindowCloses(Suppressed.BufferConfig.unbounded()));",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3
+              ],
+              "badge": "Size & Grace Period",
+              "explanation": "5-minute window with 1-minute grace period for out-of-order events.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "badge": "Windowed Aggregation",
+              "explanation": "Sums trade volume per crypto symbol into RocksDB window store.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                11
+              ],
+              "badge": "Suppressed Until Close",
+              "explanation": "Emits EXACTLY one record when stream time passes windowEnd + grace.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Define five-minute tumbling windows with a grace period for late records. Then chain dot suppress with untilWindowCloses to emit exactly one aggregated record when stream time advances.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-flow-grace",
+          "kind": "flow-diagram",
+          "title": "Stream Time & Grace Period Pipeline",
+          "subtitle": "Late records processed only before window end + grace boundary",
+          "nodes": [
+            {
+              "label": "Incoming Events",
+              "detail": "Events carrying out-of-order event timestamps",
+              "tag": "Event Time",
+              "accent": "sky"
+            },
+            {
+              "label": "Stream Time Advancement",
+              "detail": "Stream time set by highest observed timestamp",
+              "tag": "Clock",
+              "accent": "amber"
+            },
+            {
+              "label": "Grace Period Check",
+              "detail": "Rejects events arriving after windowEnd + grace",
+              "tag": "Filter",
+              "accent": "purple"
+            },
+            {
+              "label": "Final Suppressed Output",
+              "detail": "Single alert emitted when window officially closes",
+              "tag": "Output",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Records update local window stores based on event timestamps. Kafka Streams tracks stream time and holds window outputs until stream time passes window end plus the configured grace period.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Windowing & Suppression Mastered",
+          "takeaways": [
+            "Windowing runs on event timestamps not system clocks",
+            "Grace periods allow late out-of-order event recovery",
+            "Suppressed holds results until the window officially closes"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Stream joins, changelog compaction & EOS v2 ->",
+          "narration": "That stops duplicate alert spam. Up next in Part 4, stream-table joins, log compaction, and exactly-once processing transactions.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-joins-compaction-and-exactly-once",
+      "partTitle": "Stream Joins, Log Compaction & Exactly-Once (EOS v2)",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Joins & Exactly-Once • Part 4 of 4",
+          "headline": "Your stream-table join silently drops matching rows.",
+          "highlightWord": "silently drops rows",
+          "subline": "Zero errors thrown—yet partition mismatches break lookup logic completely.",
+          "narration": "Your stream-table join silently drops matching records without throwing any errors. The hidden cause is key serialization mismatch or unequal partition counts across topics.",
+          "durationSec": 9,
+          "sfx": "error"
+        },
+        {
+          "id": "p4-b2-compare-copartition",
+          "kind": "compare",
+          "title": "Co-Partitioning Requirements",
+          "top": {
+            "label": "Partition Count Mismatch",
+            "badge": "❌ Silent Failure / Exception",
+            "tone": "bad",
+            "code": "Stream: 12 partitions | Table: 6 partitions\nTopologyException at startup!",
+            "points": [
+              "Task N joins Partition N of stream with Partition N of table",
+              "Different keys hash to different node partitions"
+            ]
+          },
+          "bottom": {
+            "label": "Explicit Repartitioning",
+            "badge": "✅ Co-Partitioned",
+            "tone": "good",
+            "code": "stream.selectKey((id, order) -> order.customerId())\n      .repartition(Repartitioned.numberOfPartitions(12));",
+            "points": [
+              "Matching partition count and key serializer",
+              "Guarantees local RocksDB join hits matching key"
+            ]
+          },
+          "narration": "KStream to KTable joins require strict co-partitioning: equal partition counts and matching key serializers. If partition counts differ, repartition the stream using selectKey before joining.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-joins",
+          "kind": "code-spotlight",
+          "title": "Stream-KTable & GlobalKTable Joins",
+          "filename": "OrderEnrichmentTopology.java",
+          "code": "KStream<String, Order> rekeyed = orders\n    .selectKey((id, order) -> order.customerId())\n    .repartition(Repartitioned.with(Serdes.String(), orderSerde).withNumberOfPartitions(12));\n\nKStream<String, Enriched> withCustomer = rekeyed.join(\n    customers,\n    (order, profile) -> Enriched.from(order, profile),\n    Joined.with(Serdes.String(), orderSerde, customerSerde)\n);\n\nKStream<String, Priced> priced = withCustomer.join(\n    fxRates, (id, enriched) -> enriched.currency(), (enriched, rate) -> enriched.apply(rate)\n);",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3
+              ],
+              "badge": "Repartition Stream",
+              "explanation": "Re-keys by customerId and forces 12 partitions to align with customers table.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                5,
+                6,
+                7,
+                8,
+                9
+              ],
+              "badge": "Stream-KTable Join",
+              "explanation": "Performs fast local join against task's co-partitioned RocksDB table store.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                11,
+                12,
+                13
+              ],
+              "badge": "Stream-GlobalKTable Join",
+              "explanation": "Foreign-key lookup against replicated table with zero repartitioning.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Repartition streams to match table partition keys before performing local joins. For global lookup tables like currency exchange rates, join directly without repartitioning since data resides locally.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-term-eos",
+          "kind": "terminal",
+          "title": "Enabling Exactly-Once Semantics (EOS v2)",
+          "caption": "Atomic read-process-write with automatic RocksDB crash recovery",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Enable KIP-447 transactional producer processing guarantee"
+            },
+            {
+              "kind": "command",
+              "text": "processing.guarantee=exactly_once_v2"
+            },
+            {
+              "kind": "command",
+              "text": "commit.interval.ms=100"
+            },
+            {
+              "kind": "output",
+              "text": "Transaction Coordinator: Initiated atomic commit across input, changelog & output topics"
+            },
+            {
+              "kind": "output",
+              "text": "On JVM Crash: Dirty RocksDB state detected via stale checkpoint -> wiped and restored from committed changelog"
+            },
+            {
+              "kind": "success",
+              "text": "✓ Zero duplicates, zero state corruption"
+            }
+          ],
+          "narration": "Set processing dot guarantee to exactly once v2 in your properties. Kafka Streams coordinates consumer offsets, changelogs, and output topics into atomic transactions, auto-recovering RocksDB state on crash.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Level 10 Complete!",
+          "takeaways": [
+            "Co-partitioning requires matching partitions & serializers",
+            "Compacted changelog topics secure state restoration",
+            "exactly_once_v2 guarantees atomic read-process-write"
+          ],
+          "command": "git checkout topic/level-10/stateful-stream-processing-with-kafka-streams",
+          "nextPartTeaser": "Full guide + JUnit 5 tests at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered stateful stream processing with Kafka Streams. Check out the companion branch and build the verified event-driven pipeline on GitHub.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
