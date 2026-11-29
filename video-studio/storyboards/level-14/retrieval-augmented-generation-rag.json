@@ -1,0 +1,535 @@
+{
+  "chapterId": "level-14/retrieval-augmented-generation-rag",
+  "level": "level-14",
+  "levelLabel": "Level 14",
+  "slug": "retrieval-augmented-generation-rag",
+  "chapterTitle": "Retrieval-Augmented Generation (RAG)",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-14/retrieval-augmented-generation-rag",
+  "branchName": "topic/level-14/retrieval-augmented-generation-rag",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-rag-architecture-and-ingestion-etl",
+      "partTitle": "RAG Architecture & Document Ingestion ETL",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Enterprise RAG • Part 1 of 4",
+          "headline": "Fine-tuning weights will not stop LLM hallucinations on private docs.",
+          "highlightWord": "will not stop",
+          "subline": "Model cutoffs and missing runbooks break LLMs. RAG feeds real-time context directly into the prompt.",
+          "narration": "Fine-tuning LLM weights changes formatting and tone, but fails at private facts. When wiki pages update, retraining is slow and expensive. Retrieval Augmented Generation solves this by feeding fresh enterprise context into the prompt.",
+          "durationSec": 14,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "RAG Two-Phase Architecture",
+          "subtitle": "Async ingestion pipeline feeds runtime query context",
+          "nodes": [
+            {
+              "label": "Raw Enterprise Docs",
+              "detail": "PDF, DOCX, and Markdown runbooks",
+              "tag": "Source",
+              "accent": "sky"
+            },
+            {
+              "label": "Ingestion Pipeline",
+              "detail": "PagePdfReader -> TokenSplitter -> Trailing Overlap",
+              "tag": "Phase 1",
+              "accent": "amber"
+            },
+            {
+              "label": "PgVectorStore",
+              "detail": "Persists embeddings + multi-tenant metadata index",
+              "tag": "Storage",
+              "accent": "purple"
+            },
+            {
+              "label": "Query Pipeline",
+              "detail": "RBAC Search -> Cross-Encoder Rerank -> Grounded LLM",
+              "tag": "Phase 2",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "RAG splits into two distinct workflows. Phase one asynchronously converts raw documents into text chunks and vector embeddings. Phase two accepts user queries, searches vector storage, and hands retrieved context directly to the LLM.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-etl",
+          "kind": "code-spotlight",
+          "title": "Clean ETL Pipeline with Document Overlap",
+          "filename": "DocumentIngestionService.java",
+          "code": "public int ingest(Resource res, String docId, String tenantId) {\n    var filter = new FilterExpressionBuilder()\n            .and(b -> b.eq(\"tenantId\", tenantId), b -> b.eq(\"docId\", docId));\n    vectorStore.delete(filter);\n    \n    List<Document> raw = new PagePdfDocumentReader(res).read();\n    List<Document> chunks = tokenSplitter.apply(raw);\n    List<Document> overlapped = overlapTransformer.apply(chunks);\n    \n    vectorStore.accept(overlapped);\n    return overlapped.size();\n}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3,
+                4
+              ],
+              "badge": "Stale Cleanup",
+              "explanation": "Deletes old document revisions before indexing to stop outdated rules from resurfacing.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                6,
+                7,
+                8
+              ],
+              "badge": "Extract & Overlap",
+              "explanation": "Extracts raw text, splits by tokens, and prepends trailing text to retain cross-boundary context.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                10
+              ],
+              "badge": "VectorStore.accept()",
+              "explanation": "Generates vector embeddings and persists chunks into PostgreSQL pgvector.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Deleting old document chunks before re-indexing prevents conflicting policy versions from residing in your database. Next, split raw text into token chunks and attach a small trailing overlap window so context crossing boundaries is retained.",
+          "durationSec": 16,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-compare-chunks",
+          "kind": "compare",
+          "title": "Chunk Boundary Strategy Tradeoffs",
+          "top": {
+            "label": "Too Small (<100 Tokens)",
+            "badge": "❌ Context Loss",
+            "tone": "bad",
+            "code": "Retries are disabled when status 422 is returned.",
+            "points": [
+              "Loses service name and endpoint subject",
+              "Dilutes query semantic similarity matching"
+            ]
+          },
+          "bottom": {
+            "label": "Token Split + 15% Overlap",
+            "badge": "✅ Optimal Precision",
+            "tone": "good",
+            "code": "PaymentService: Retries are disabled when status 422 is returned.",
+            "points": [
+              "Preserves surrounding context rules",
+              "Sliding overlap keeps boundary concepts searchable"
+            ]
+          },
+          "narration": "Tiny chunks under one hundred tokens lose essential subject context, while huge chunks over fifteen hundred tokens dilute vector scores. Using five hundred tokens with a fifteen percent sliding overlap strikes the sweet spot.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Ingestion Pipeline Locked In",
+          "takeaways": [
+            "Fine-tuning changes tone; RAG provides real-time facts",
+            "Delete stale document IDs before re-indexing chunks",
+            "Sliding token overlap prevents context loss at boundaries"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Spring AI 1.0 setup & multi-tenant vector store security →",
+          "narration": "That is document ingestion. In Part 2, we build multi-tenant vector security using Spring AI one point zero starters and metadata filter expressions.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-spring-ai-setup-and-multi-tenant-rbac",
+      "partTitle": "Spring AI 1.0 Setup & Multi-Tenant Vector RBAC",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Vector Security • Part 2 of 4",
+          "headline": "Relying on system prompts for multi-tenant security causes data leaks.",
+          "highlightWord": "data leaks",
+          "subline": "Once unauthorized chunks reach the prompt window, data leakage has already occurred.",
+          "narration": "Never trust prompt instructions to enforce multi-tenant document permissions. Once an unauthorized chunk enters the LLM context window, data leakage has already occurred. Real authorization must happen at the database query layer.",
+          "durationSec": 14,
+          "sfx": "error"
+        },
+        {
+          "id": "p2-b2-code-rbac",
+          "kind": "code-spotlight",
+          "title": "Server-Side Metadata Filtering with Spring AI",
+          "filename": "SimpleKnowledgeService.java",
+          "code": "public String ask(String query, String tenantId, int clearance) {\n    String rbacFilter = \"tenantId == '\" + tenantId + \n            \"' && clearanceLevel <= \" + clearance;\n    \n    return chatClient.prompt()\n            .user(query)\n            .advisors(spec -> spec.param(\n                    QuestionAnswerAdvisor.FILTER_EXPRESSION, \n                    rbacFilter))\n            .call()\n            .content();\n}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3
+              ],
+              "badge": "Server-Side Filter",
+              "explanation": "Constructs strict metadata expression using verified principal security context.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                6,
+                7,
+                8
+              ],
+              "badge": "Advisor Parameter",
+              "explanation": "Passes filter string directly to QuestionAnswerAdvisor before running similarity search.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Always extract tenant ID and clearance levels from your authenticated Spring Security principal. Pass them as a filter expression directly to QuestionAnswerAdvisor so pgvector filters unauthorized rows before results reach Java.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b3-term-deps",
+          "kind": "terminal",
+          "title": "Spring AI 1.0 Dependencies",
+          "caption": "Verify dependency coordinates with Maven",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Verify Spring AI 1.0 GA BOM and starters"
+            },
+            {
+              "kind": "command",
+              "text": "mvn dependency:tree | grep spring-ai"
+            },
+            {
+              "kind": "output",
+              "text": "org.springframework.ai:spring-ai-bom:pom:1.0.0"
+            },
+            {
+              "kind": "output",
+              "text": "org.springframework.ai:spring-ai-starter-vector-store-pgvector:1.0.0"
+            },
+            {
+              "kind": "output",
+              "text": "org.springframework.ai:spring-ai-rag:1.0.0"
+            },
+            {
+              "kind": "success",
+              "text": "BUILD SUCCESS - All RAG starters synchronized"
+            }
+          ],
+          "narration": "Spring AI one point zero ships a unified bill of materials. Import spring ai bom to align your vector store starters, document readers, and modular RAG advisor packages without version mismatches.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-compare-security",
+          "kind": "compare",
+          "title": "Prompt Instruction vs Vector Metadata RBAC",
+          "top": {
+            "label": "Prompt-Based Instruction",
+            "badge": "❌ Security Risk",
+            "tone": "bad",
+            "code": "System: Do not reveal context belonging to Tenant B.",
+            "points": [
+              "Vulnerable to prompt injection attacks",
+              "Loads unauthorized data into LLM memory"
+            ]
+          },
+          "bottom": {
+            "label": "pgvector Query Metadata Filter",
+            "badge": "✅ Hard Security Wall",
+            "tone": "good",
+            "code": "WHERE tenant_id = 'tenant_A' AND clearance <= 2",
+            "points": [
+              "Database drops unauthorized rows before retrieval",
+              "Zero reliance on LLM instruction following"
+            ]
+          },
+          "narration": "Prompt instructions telling the LLM to ignore wrong tenant data will eventually fail under prompt injection. Hard metadata filtering inside pgvector guarantees unauthorized chunks never reach model attention.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Vector Security Locked In",
+          "takeaways": [
+            "Spring AI BOM aligns all RAG and vector starters",
+            "Filter expressions execute inside pgvector for zero-trust security",
+            "Never pass unvalidated user inputs into vector query filters"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Cross-encoder reranking & empty context refusal →",
+          "narration": "Now your vector query is secure. In Part 3, we scale up to modular RAG with cross-encoder reranking and automatic empty-context refusal.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-reranking-and-contextual-refusal",
+      "partTitle": "Cross-Encoder Reranking & Contextual Refusal",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Advanced RAG • Part 3 of 4",
+          "headline": "Bi-encoder similarity search frequently buries the true answer.",
+          "highlightWord": "buries the true answer",
+          "subline": "Dumping 20 unranked chunks into prompt context raises latency and degrades quality.",
+          "narration": "Dense vector search is great for recall, but frequently buries the most relevant facts in the middle of twenty returned chunks. Passing unranked chunks directly to your LLM degrades answer quality.",
+          "durationSec": 13,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-flow-rerank",
+          "kind": "flow-diagram",
+          "title": "Modular Retrieval & Reranking Pipeline",
+          "subtitle": "High-recall over-fetch followed by high-precision reranking",
+          "nodes": [
+            {
+              "label": "VectorStore Over-Fetch",
+              "detail": "Retrieves top 20 candidate chunks (Threshold: 0.60)",
+              "tag": "High Recall",
+              "accent": "sky"
+            },
+            {
+              "label": "Cross-Encoder Reranker",
+              "detail": "Re-scores query-chunk pairs, trims to top 4 (Score >= 0.45)",
+              "tag": "Precision",
+              "accent": "amber"
+            },
+            {
+              "label": "Contextual Augmenter",
+              "detail": "Injects cited chunks or triggers empty refusal template",
+              "tag": "Augmentation",
+              "accent": "purple"
+            },
+            {
+              "label": "ChatModel LLM",
+              "detail": "Generates grounded response strictly from top 4 chunks",
+              "tag": "Generation",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "First, over-fetch candidate chunks using fast vector similarity search. Next, pass candidate pairs through a cross-encoder reranker to re-score relevance, trim away noise, and keep only the top four highest-quality excerpts.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-augmenter",
+          "kind": "code-spotlight",
+          "title": "Contextual Query Refusal Configuration",
+          "filename": "ModularRagService.java",
+          "code": "ContextualQueryAugmenter augmenter = ContextualQueryAugmenter.builder()\n        .allowEmptyContext(false)\n        .emptyContextPromptTemplate(new PromptTemplate(\"\"\"\n                No matching documentation was found.\n                Politely decline to answer and do not guess.\n                \"\"\"))\n        .build();\n\nRetrievalAugmentationAdvisor advisor = RetrievalAugmentationAdvisor.builder()\n        .documentRetriever(retriever)\n        .documentPostProcessors(reranker)\n        .queryAugmenter(augmenter)\n        .build();",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "badge": "allowEmptyContext(false)",
+              "explanation": "Disables standard completion when zero chunks match, triggering explicit refusal template.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "badge": "Modular Advisor",
+              "explanation": "Wires retriever over-fetching, cross-encoder post-processing, and refusal rules together.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Setting allow empty context to false inside ContextualQueryAugmenter is critical. When filtering returns zero chunks, Spring AI bypasses standard completion and executes an explicit refusal template, preventing hallucinated answers.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-term-rerank",
+          "kind": "terminal",
+          "title": "Reranker Diagnostic Trace Log",
+          "caption": "Filtering candidate noise down to top precision matches",
+          "lines": [
+            {
+              "kind": "command",
+              "text": "GET /api/v1/rag/ask?q=What+is+the+retry+limit?"
+            },
+            {
+              "kind": "output",
+              "text": "VectorRetriever: over-fetched 20 candidate documents"
+            },
+            {
+              "kind": "output",
+              "text": "CrossEncoderReranker: score[doc_42]=0.89, score[doc_11]=0.78, score[doc_03]=0.12"
+            },
+            {
+              "kind": "output",
+              "text": "DocumentPostProcessor: trimmed 20 chunks -> top 3 chunks"
+            },
+            {
+              "kind": "success",
+              "text": "ContextualQueryAugmenter: injected 3 source blocks into prompt"
+            }
+          ],
+          "narration": "Look at the execution trace. Bi-encoder retrieval over-fetches twenty chunks for high recall, then the cross-encoder discards seventeen weak items and feeds only the top three precise passages into generation.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Modular RAG Pipeline Complete",
+          "takeaways": [
+            "Over-fetch with bi-encoder, then trim with cross-encoder reranker",
+            "Set allowEmptyContext(false) to stop out-of-domain guessing",
+            "Modular RetrievalAugmentationAdvisor decouples retrieval from generation"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): RAG evaluation metrics & integration test suite →",
+          "narration": "That is advanced modular RAG. In Part 4, we examine retrieval evaluation metrics, common ingestion pitfalls, and run our test suite.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-rag-evaluation-and-pitfalls",
+      "partTitle": "RAG Evaluation Metrics & Integration Testing",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "RAG Testing • Part 4 of 4",
+          "headline": "Stop endlessly tweaking prompts to fix retrieval bugs.",
+          "highlightWord": "endlessly tweaking",
+          "subline": "If the ground-truth paragraph is missing from context, prompt changes will never help.",
+          "narration": "Tweaking generation prompts will never fix a RAG bug if the ground-truth paragraph was never retrieved in the first place. Diagnosing RAG failure requires evaluating retrieval recall and generation faithfulness separately.",
+          "durationSec": 14,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-compare-eval",
+          "kind": "compare",
+          "title": "Retrieval vs. Generation Failures",
+          "top": {
+            "label": "Low Recall@k (Retrieval Fault)",
+            "badge": "❌ Search Issue",
+            "tone": "bad",
+            "code": "Vector search returned 0 matching paragraphs.",
+            "points": [
+              "Tune chunk size and overlap boundaries",
+              "Combine vector similarity with BM25 full-text search"
+            ]
+          },
+          "bottom": {
+            "label": "Low Faithfulness (Generation Fault)",
+            "badge": "❌ Model Hallucination",
+            "tone": "good",
+            "code": "Paragraph retrieved, but LLM invented extra rules.",
+            "points": [
+              "Tighten prompt grounding instructions",
+              "Require inline citations [filename, p.X]"
+            ]
+          },
+          "narration": "If the right context paragraph is missing from search results, you have a retrieval bug: tune chunk sizes or add hybrid BM25 search. If the paragraph is present but ignored, tighten your system prompt grounding rules.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-evaluator",
+          "kind": "code-spotlight",
+          "title": "Automated Integration Faithfulness Check",
+          "filename": "RagPipelineIntegrationTest.java",
+          "code": "@Test\nvoid verifyRagFaithfulness() {\n    String question = \"What is the max retry policy?\";\n    String response = ragService.answerQuestion(question, \"tenant-1\", 2);\n\n    var evaluator = new FactCheckingEvaluator(chatModelBuilder);\n    EvaluationResponse eval = evaluator.evaluate(\n            new EvaluationRequest(question, List.of(), response));\n    \n    assertThat(eval.isPass()).isTrue();\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4
+              ],
+              "badge": "Execute Query",
+              "explanation": "Executes full modular RAG pipeline to retrieve chunks and synthesize answer.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                6,
+                7,
+                8
+              ],
+              "badge": "FactCheckingEvaluator",
+              "explanation": "Runs LLM-as-a-judge check ensuring every claim is backed by retrieved source text.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Use Spring AI FactCheckingEvaluator inside your integration test suite. It acts as an automated judge checking whether the synthesized answer relies strictly on source context before releasing code to production.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-term-lab",
+          "kind": "terminal",
+          "title": "Execute Verified Java 21 RAG Lab",
+          "caption": "Run integration tests against embedded vector store",
+          "lines": [
+            {
+              "kind": "command",
+              "text": "git checkout topic/level-14/retrieval-augmented-generation-rag"
+            },
+            {
+              "kind": "command",
+              "text": "mvn test -Dtest=RagPipelineIntegrationTest"
+            },
+            {
+              "kind": "output",
+              "text": "[INFO] Ingested 142 chunks from enterprise runbook.pdf"
+            },
+            {
+              "kind": "output",
+              "text": "[INFO] Query 'retry limit' -> 3 chunks reranked, score >= 0.81"
+            },
+            {
+              "kind": "success",
+              "text": "[INFO] FactCheckingEvaluator: PASSED (100% grounded)"
+            },
+            {
+              "kind": "success",
+              "text": "BUILD SUCCESS"
+            }
+          ],
+          "narration": "Run this integration test in your own terminal. Checkout the Level 14 branch, run Maven test, and watch Spring AI ingest PDFs, rerank vector chunks, and execute grounded evaluation tests.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Level 14 Mastery Unlocked",
+          "takeaways": [
+            "Evaluate Retrieval Recall@k and Generation Faithfulness independently",
+            "Use FactCheckingEvaluator in CI to catch prompt regressions",
+            "Combine vector search with BM25 hybrid search for exact match key codes"
+          ],
+          "command": "git checkout topic/level-14/retrieval-augmented-generation-rag",
+          "nextPartTeaser": "Full roadmap and deep-dive labs at https://ravishankar2463.github.io/java_hub/roadmap/level-14/retrieval-augmented-generation-rag",
+          "narration": "You have mastered production RAG with Spring AI one point zero. Checkout the topic branch to run the pgvector integration tests, and check out the full roadmap guide online.",
+          "durationSec": 11,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
