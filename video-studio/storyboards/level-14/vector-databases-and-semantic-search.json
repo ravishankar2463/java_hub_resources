@@ -1,0 +1,532 @@
+{
+  "chapterId": "level-14/vector-databases-and-semantic-search",
+  "level": "level-14",
+  "levelLabel": "Level 14",
+  "slug": "vector-databases-and-semantic-search",
+  "chapterTitle": "Vector Databases and Semantic Search",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-14/vector-databases-and-semantic-search",
+  "branchName": "topic/level-14/vector-databases-and-semantic-search",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-embeddings-and-cosine-math",
+      "partTitle": "Text Embeddings, Geometry & Cosine Math",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Vector Search • Part 1 of 4",
+          "headline": "Why exact keyword search fails on real user queries",
+          "highlightWord": "fails",
+          "subline": "Literal search misses synonyms, while pure semantic search blurs precise error codes.",
+          "narration": "Keyword search fails when users describe issues in different words, like socket exhaustion versus HikariCP pool starvation. But semantic embeddings map text into continuous vector space to find matching concepts.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-compare",
+          "kind": "compare",
+          "title": "Lexical Matching vs. Semantic Projection",
+          "top": {
+            "label": "PostgreSQL ILIKE / tsvector",
+            "badge": "Literal Tokens",
+            "tone": "neutral",
+            "code": "SELECT * FROM docs WHERE body ILIKE '%connection pool starvation%';",
+            "points": [
+              "Matches exact keywords & stems",
+              "Fails on synonyms and rephrased queries"
+            ]
+          },
+          "bottom": {
+            "label": "pgvector Cosine Distance",
+            "badge": "Conceptual Similarity",
+            "tone": "good",
+            "code": "SELECT * FROM docs ORDER BY embedding <=> '[0.014, -0.089, ...]' LIMIT 5;",
+            "points": [
+              "Ranks by high-dimensional angle proximity",
+              "Captures underlying developer intent"
+            ]
+          },
+          "narration": "Lexical search looks for exact character tokens, missing relevant articles written with synonyms. Cosine vector distance compares angles in high-dimensional space, ranking documents by underlying semantic context.",
+          "durationSec": 11,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-flow",
+          "kind": "flow-diagram",
+          "title": "Text Embedding Pipeline",
+          "subtitle": "Transforming unstructured sentences into 1,536-dimensional coordinates",
+          "nodes": [
+            {
+              "label": "Input Document",
+              "detail": "Raw string: JDBC pool exhausted on load",
+              "tag": "Source",
+              "accent": "sky"
+            },
+            {
+              "label": "Embedding Model",
+              "detail": "OpenAI text-embedding-3 or local Ollama model",
+              "tag": "Transformer",
+              "accent": "amber"
+            },
+            {
+              "label": "Float Vector Array",
+              "detail": "Fixed-size 1,536 dimensions [-0.013, 0.086, ...]",
+              "tag": "Vector",
+              "accent": "purple"
+            },
+            {
+              "label": "Cosine Math Engine",
+              "detail": "Calculates angle: (A · B) / (||A|| * ||B||)",
+              "tag": "Distance",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "The embedding model converts raw text into a fifteen-thirty-six dimensional vector array. Coordinates with close geometric distance reflect similar meaning, allowing fast semantic similarity calculations.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b4-term",
+          "kind": "terminal",
+          "title": "Distance Operators in pgvector",
+          "caption": "Choosing the right distance operator for your model",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "-- 1. Cosine Distance (1 - cosine_similarity)"
+            },
+            {
+              "kind": "command",
+              "text": "SELECT title FROM articles ORDER BY embedding <=> '[0.01, 0.08, ...]' LIMIT 5;"
+            },
+            {
+              "kind": "comment",
+              "text": "-- 2. Inner Product (Dot product for unit-normalized vectors)"
+            },
+            {
+              "kind": "command",
+              "text": "SELECT title FROM articles ORDER BY embedding <#> '[0.01, 0.08, ...]' LIMIT 5;"
+            },
+            {
+              "kind": "success",
+              "text": "✓ Inner product yields identical ranking with fewer CPU cycles on normalized vectors"
+            }
+          ],
+          "narration": "In pgvector, cosine distance uses the spaceship operator. Cosine measures vector angles regardless of magnitude, while inner product provides identical ordering for unit-normalized vectors with fewer arithmetic operations.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Embedding Fundamentals Locked",
+          "takeaways": [
+            "Embeddings map text into high-dimensional float arrays",
+            "Cosine distance measures vector angle, ignoring magnitude",
+            "Never mix vectors from different models in one index"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): HNSW graphs vs IVFFlat indexing performance →",
+          "narration": "That is vector geometry. In Part 2, we will look at how HNSW graph indexes avoid scanning millions of vectors sequentially.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-hnsw-vs-ivfflat-and-vector-dbs",
+      "partTitle": "ANN Indexing: HNSW, IVFFlat & Database Architecture",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "ANN Indexing • Part 2 of 4",
+          "headline": "Sequential scans on 1M vectors burn seconds per query",
+          "highlightWord": "burn seconds",
+          "subline": "Exact k-NN scans fail at scale. Approximate Nearest Neighbor indexing is required.",
+          "narration": "Comparing a query vector against one million database rows takes seconds of CPU bandwidth. Exact sequential scans simply do not scale for real-time production search.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-flow",
+          "kind": "flow-diagram",
+          "title": "HNSW Multi-Layer Skip Graph",
+          "subtitle": "Navigating from sparse top layers to dense local neighborhoods",
+          "nodes": [
+            {
+              "label": "Layer 2: Entry Graph",
+              "detail": "Sparse long-range hops jump across vector space",
+              "tag": "Coarse Hop",
+              "accent": "sky"
+            },
+            {
+              "label": "Layer 1: Medium Graph",
+              "detail": "Intermediary density narrows target cluster",
+              "tag": "Mid Hop",
+              "accent": "amber"
+            },
+            {
+              "label": "Layer 0: Dense Bottom",
+              "detail": "Local neighborhood refinement returning Top-K",
+              "tag": "Fine Scan",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "HNSW builds a multi-layer skip-list proximity graph. Queries start at sparse top layers for coarse hops across space, then drop into dense lower layers for local neighborhood refinement.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-compare",
+          "kind": "compare",
+          "title": "PostgreSQL + pgvector vs. Dedicated Engines",
+          "top": {
+            "label": "PostgreSQL + pgvector",
+            "badge": "Single System of Record",
+            "tone": "good",
+            "code": "-- ACID joins with domain tables\nSELECT a.title FROM articles a JOIN pgvector v ON a.id = v.id;",
+            "points": [
+              "Zero sync lag & no dual-write drift",
+              "Keeps RBAC & business data in SQL"
+            ]
+          },
+          "bottom": {
+            "label": "Dedicated DB (Milvus / Chroma)",
+            "badge": "Distributed Scale",
+            "tone": "neutral",
+            "code": "// Out-of-band network client\nclient.search(collection, vectorQuery);",
+            "points": [
+              "Scales to hundreds of millions of vectors",
+              "Requires CDC sync pipeline with core SQL DB"
+            ]
+          },
+          "narration": "PostgreSQL with pgvector keeps business entity tables and vector embeddings inside one ACID database. Dedicated engines like Milvus scale to billions of vectors but introduce dual-write synchronization complexity.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b4-term",
+          "kind": "terminal",
+          "title": "Creating an HNSW Index in PostgreSQL",
+          "caption": "Tuning graph connectivity and construction effort",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Create vector extension and HNSW index"
+            },
+            {
+              "kind": "command",
+              "text": "CREATE EXTENSION IF NOT EXISTS vector;"
+            },
+            {
+              "kind": "command",
+              "text": "CREATE INDEX idx_articles_hnsw ON articles USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);"
+            },
+            {
+              "kind": "success",
+              "text": "✓ Index built: m=16 links per node, ef_construction=64 build depth"
+            }
+          ],
+          "narration": "To index vectors in PostgreSQL, create an HNSW index using vector cosine ops. Tuning m and ef construction controls graph link density and build accuracy.",
+          "durationSec": 10,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "ANN Indexing Mastered",
+          "takeaways": [
+            "HNSW provides logarithmic search across proximity graphs",
+            "pgvector eliminates the dual-write sync bug",
+            "Tune ef_search at query time to balance speed vs recall"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Spring AI integration & solving multi-tenant filter drops →",
+          "narration": "You now understand ANN indexes. Up next in Part 3, we build Spring Boot search services and fix a subtle HNSW tenant filtering bug.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-spring-ai-and-pgvector-integration",
+      "partTitle": "Spring AI, Spring Data & Multi-Tenant Filtering",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Spring AI Integration • Part 3 of 4",
+          "headline": "Strict tenant filters on HNSW graphs can return empty results",
+          "highlightWord": "empty results",
+          "subline": "Standard index traversals stop evaluating before finding valid tenant matches.",
+          "narration": "Filtering HNSW vector searches by tenant ID can silently return zero rows if the graph search stops before evaluating valid filtered candidates.",
+          "durationSec": 9,
+          "sfx": "error"
+        },
+        {
+          "id": "p3-b2-code-vectorstore",
+          "kind": "code-spotlight",
+          "title": "Spring AI VectorStore Integration",
+          "filename": "KnowledgeSearchService.java",
+          "code": "@Service\npublic class KnowledgeSearchService {\n    private final VectorStore vectorStore;\n    public KnowledgeSearchService(VectorStore vectorStore) {\n        this.vectorStore = vectorStore;\n    }\n    public List<Document> search(String query, String tenant) {\n        var b = new FilterExpressionBuilder();\n        var req = SearchRequest.builder().query(query)\n            .filterExpression(b.eq(\"tenant\", tenant).build()).build();\n        return vectorStore.similaritySearch(req);\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4,
+                5
+              ],
+              "badge": "VectorStore",
+              "explanation": "Spring AI auto-configures VectorStore backed by pgvector.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                8,
+                9,
+                10
+              ],
+              "badge": "Filter Expression",
+              "explanation": "Translates portable Java filter expressions into SQL WHERE predicates.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                11
+              ],
+              "badge": "Similarity Search",
+              "explanation": "Generates embedding automatically and executes similarity query.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Spring AI's VectorStore abstraction manages embedding generation, document storage, and translates filter expressions directly into native SQL queries.",
+          "durationSec": 10,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b3-code-jdbc",
+          "kind": "code-spotlight",
+          "title": "Direct JdbcClient with Iterative Scan",
+          "filename": "ArticleVectorRepository.java",
+          "code": "public List<Hit> findSimilar(String tenant, float[] queryVec) {\n    jdbc.sql(\"SET LOCAL hnsw.iterative_scan = relaxed_order\").update();\n    jdbc.sql(\"SET LOCAL hnsw.ef_search = 80\").update();\n    return jdbc.sql(\"\"\"\n        SELECT id, title, 1 - (embedding <=> :vec) AS score\n        FROM knowledge_articles WHERE tenant_id = :tenant\n        ORDER BY embedding <=> :vec LIMIT 5\n        \"\"\")\n        .param(\"tenant\", tenant)\n        .param(\"vec\", new PGvector(queryVec))\n        .query(Hit.class).list();\n}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3
+              ],
+              "badge": "Iterative Scan Fix",
+              "explanation": "Forces HNSW graph traversal to continue until enough filtered rows match.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                5,
+                7
+              ],
+              "badge": "Cosine Distance",
+              "explanation": "Computes cosine score as 1 minus distance inside PostgreSQL.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                10
+              ],
+              "badge": "PGvector Mapper",
+              "explanation": "Wraps float array into PostgreSQL native vector type.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "With JdbcClient, enable iterative scan relaxed order on pgvector zero point eight. This forces the graph search to keep traversing until it finds enough tenant-matching rows.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-term",
+          "kind": "terminal",
+          "title": "Running Local pgvector with Docker",
+          "caption": "Starting a PostgreSQL container with pgvector pre-installed",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Spin up pgvector container"
+            },
+            {
+              "kind": "command",
+              "text": "docker run -d --name pgvector -p 5432:5432 -e POSTGRES_PASSWORD=postgres pgvector/pgvector:pg16"
+            },
+            {
+              "kind": "output",
+              "text": "Container started: 9f8a31c02..."
+            },
+            {
+              "kind": "command",
+              "text": "psql -h localhost -U postgres -c 'CREATE EXTENSION vector;'"
+            },
+            {
+              "kind": "success",
+              "text": "CREATE EXTENSION"
+            }
+          ],
+          "narration": "Spin up PostgreSQL with pgvector using Docker. Once installed, create the vector extension to enable high-dimensional storage and cosine operators directly in SQL.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Spring Integration Ready",
+          "takeaways": [
+            "Spring AI auto-translates metadata filters",
+            "Enable iterative scan for selective multi-tenant HNSW",
+            "Store embeddings alongside domain columns in SQL"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Production hybrid search with Reciprocal Rank Fusion →",
+          "narration": "That fixes tenant isolation. In Part 4, we combine exact keyword search with vector similarity using Reciprocal Rank Fusion.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-hybrid-search-and-rrf",
+      "partTitle": "Production Hybrid Search & Reciprocal Rank Fusion",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Hybrid Search • Part 4 of 4",
+          "headline": "Directly adding BM25 and cosine scores ruins search results",
+          "highlightWord": "ruins search",
+          "subline": "Unbounded lexical scores skew combined rankings without rank fusion.",
+          "narration": "Adding raw full-text rank scores to vector cosine similarity ruins search relevance because full-text scores are unbounded while cosine distance sits strictly between zero and one.",
+          "durationSec": 10,
+          "sfx": "error"
+        },
+        {
+          "id": "p4-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Reciprocal Rank Fusion (RRF) Pipeline",
+          "subtitle": "Combining full-text lexical precision with vector semantic context",
+          "nodes": [
+            {
+              "label": "User Query",
+              "detail": "Input: ORA-01555 buffer overflow",
+              "tag": "Query",
+              "accent": "sky"
+            },
+            {
+              "label": "Full-Text Search",
+              "detail": "tsvector + GIN returns Top-N exact ranks",
+              "tag": "Lexical",
+              "accent": "amber"
+            },
+            {
+              "label": "Vector Similarity",
+              "detail": "HNSW cosine distance returns Top-N semantic ranks",
+              "tag": "Semantic",
+              "accent": "purple"
+            },
+            {
+              "label": "RRF Merger",
+              "detail": "Score = sum( 1.0 / (60 + rank_i) )",
+              "tag": "Fused Top-K",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Hybrid search executes full-text keyword retrieval and HNSW vector similarity in parallel. Reciprocal Rank Fusion merges both ordered lists based on rank position rather than raw score values.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-rrf",
+          "kind": "code-spotlight",
+          "title": "Single SQL Roundtrip Hybrid Search",
+          "filename": "HybridSearchRepository.java",
+          "code": "public List<Hit> hybridSearch(String tenant, String query, float[] vec) {\n    return jdbc.sql(\"\"\"\n        WITH sem AS (SELECT id, ROW_NUMBER() OVER(ORDER BY embedding <=> :vec) AS r\n                     FROM articles WHERE tenant_id = :tenant LIMIT 20),\n             kw  AS (SELECT id, ROW_NUMBER() OVER(ORDER BY ts_rank_cd(tsv, websearch_to_tsquery(:query)) DESC) AS r\n                     FROM articles WHERE tsv @@ websearch_to_tsquery(:query) LIMIT 20),\n             fused AS (SELECT COALESCE(s.id, k.id) AS id,\n                       COALESCE(1.0/(60 + s.r), 0) + COALESCE(1.0/(60 + k.r), 0) AS score\n                       FROM sem s FULL JOIN kw k ON s.id = k.id)\n        SELECT a.id, a.title, f.score FROM fused f JOIN articles a ON a.id = f.id ORDER BY f.score DESC LIMIT 5\n        \"\"\").param(\"tenant\", tenant).param(\"query\", query).param(\"vec\", new PGvector(vec)).query(Hit.class).list();\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4
+              ],
+              "badge": "Semantic CTE",
+              "explanation": "Computes ordinal rank from HNSW cosine vector search.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                5,
+                6
+              ],
+              "badge": "Full-Text CTE",
+              "explanation": "Computes ordinal rank using PostgreSQL GIN tsvector search.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                7,
+                8,
+                9
+              ],
+              "badge": "RRF Fusion Formula",
+              "explanation": "Fuses ranks using reciprocal formula: 1 / (60 + rank).",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "This PostgreSQL SQL query runs keyword and semantic searches in common table expressions, then merges them with Reciprocal Rank Fusion in a single database roundtrip.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-compare",
+          "kind": "compare",
+          "title": "Raw Score Sum vs. Reciprocal Rank Fusion",
+          "top": {
+            "label": "Raw Score Addition",
+            "badge": "❌ Fragile & Skewed",
+            "tone": "bad",
+            "code": "-- Flawed: ts_rank (0..10+) dominates cosine (0.6..0.9)\nSELECT id, (ts_rank(tsv, q) + (1 - (embedding <=> vec))) AS score;",
+            "points": [
+              "Score distributions collide and distort results",
+              "Requires constant per-corpus manual tuning"
+            ]
+          },
+          "bottom": {
+            "label": "Reciprocal Rank Fusion",
+            "badge": "✅ Robust & Scale-Free",
+            "tone": "good",
+            "code": "-- RRF Formula: 1/(k + rank_fts) + 1/(k + rank_vec)\nCOALESCE(1.0/(60 + s.rank), 0) + COALESCE(1.0/(60 + k.rank), 0)",
+            "points": [
+              "Uses ordinal position instead of raw scores",
+              "Consistently ranks documents appearing in both lists"
+            ]
+          },
+          "narration": "Direct score addition suffers from scale imbalance where ts_rank dominates vector distance. Reciprocal Rank Fusion uses rank positions, ensuring consistent top-tier results from both engines.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Mastery Achieved!",
+          "takeaways": [
+            "Full-text catches exact IDs; vectors catch concepts",
+            "Reciprocal Rank Fusion merges ranks safely without scale skew",
+            "Execute CTE hybrid search in a single SQL roundtrip"
+          ],
+          "command": "git checkout topic/level-14/vector-databases-and-semantic-search",
+          "nextPartTeaser": "Full vector database guide & benchmarks at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered vector search in Java. Check out the companion branch to run the complete Spring Boot pgvector lab and test hybrid queries.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
