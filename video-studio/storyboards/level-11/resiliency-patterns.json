@@ -1,0 +1,533 @@
+{
+  "chapterId": "level-11/resiliency-patterns",
+  "level": "level-11",
+  "levelLabel": "Level 11",
+  "slug": "resiliency-patterns",
+  "chapterTitle": "Resiliency Patterns",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-11/resiliency-patterns",
+  "branchName": "topic/level-11/resiliency-patterns",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-cascading-failures-and-timeouts",
+      "partTitle": "Cascading Failures & Socket vs TimeLimiter",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Resiliency • Part 1 of 4",
+          "headline": "A slow dependency is far deadlier than a clean crash.",
+          "highlightWord": "far deadlier",
+          "subline": "When a secondary service hangs, worker threads pile up until your entire system collapses.",
+          "narration": "If a downstream microservice returns a five hundred error in five milliseconds, your caller moves on. But if it hangs for thirty seconds, worker threads saturate and take down your entire checkout pipeline.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Anatomy of a Cascading Failure",
+          "subtitle": "How one stalled secondary feature destroys healthy checkout threads",
+          "nodes": [
+            {
+              "label": "Checkout Request",
+              "detail": "Client initiates order checkout",
+              "tag": "Trigger",
+              "accent": "sky"
+            },
+            {
+              "label": "Inventory Service",
+              "detail": "Reserves stock successfully in 15ms",
+              "tag": "Healthy",
+              "accent": "emerald"
+            },
+            {
+              "label": "Recommendations",
+              "detail": "Database lock causes infinite 30s delay",
+              "tag": "Stalled",
+              "accent": "amber"
+            },
+            {
+              "label": "Tomcat Pool Saturated",
+              "detail": "200 worker threads blocked waiting for socket",
+              "tag": "Failure",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Here is how cascading failures happen. Inventory completes in fifteen milliseconds, but recommendations hangs on a database lock. Soon, all Tomcat threads sit blocked waiting on recommendations, returning five hundred four timeouts to callers.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code",
+          "kind": "code-spotlight",
+          "title": "Combining Resiliency Annotations",
+          "filename": "ProductRecommendationService.java",
+          "code": "package com.example.storefront.service;\n\n@Service\npublic class ProductRecommendationService {\n    @CircuitBreaker(name = \"recService\", fallbackMethod = \"fallbackRecs\")\n    @TimeLimiter(name = \"recService\")\n    @Bulkhead(name = \"recService\", type = Bulkhead.Type.THREADPOOL)\n    public CompletableFuture<List<Product>> getRecommendations(UUID id) {\n        return CompletableFuture.supplyAsync(() -> client.fetch(id));\n    }\n\n    private CompletableFuture<List<Product>> fallbackRecs(UUID id, Throwable ex) {\n        return CompletableFuture.completedFuture(List.of(new Product(\"DEFAULT\")));\n    // ...",
+          "steps": [
+            {
+              "lines": [
+                4,
+                5,
+                6
+              ],
+              "badge": "@CircuitBreaker + @TimeLimiter + @Bulkhead",
+              "explanation": "Decorates async invocation. Method MUST return CompletableFuture when using ThreadPool Bulkhead & TimeLimiter.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                12,
+                13,
+                14
+              ],
+              "badge": "Fallback Signature Matching",
+              "explanation": "Fallback must match exact parameter list plus a trailing Throwable, returning identical type, or throws NoSuchMethodException at runtime.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "To protect recommendations, stack CircuitBreaker, TimeLimiter, and ThreadPool Bulkhead on an asynchronous CompletableFuture. Crucially, your fallback method must match the exact parameter list plus a trailing Throwable parameter, or it fails at runtime.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-compare",
+          "kind": "compare",
+          "title": "Socket Timeout vs TimeLimiter",
+          "top": {
+            "label": "Socket Read Timeout",
+            "badge": "TCP Layer",
+            "tone": "neutral",
+            "code": "restClient.readTimeout(Duration.ofSeconds(3));",
+            "points": [
+              "Measures idle gap between incoming TCP packets",
+              "Buggy server dripping 10 bytes resets timer!"
+            ]
+          },
+          "bottom": {
+            "label": "Resilience4j TimeLimiter",
+            "badge": "App Wall-Clock",
+            "tone": "good",
+            "code": "@TimeLimiter(name = \"recService\") // 2s hard limit",
+            "points": [
+              "Enforces absolute wall-clock duration limit",
+              "Cancels underlying future on timeout"
+            ]
+          },
+          "narration": "Socket read timeouts only measure idle gaps between incoming TCP packets. A buggy server dripping ten bytes every half-second bypasses socket timeouts. TimeLimiter enforces a strict wall-clock ceiling and cancels the task.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "Slow dependencies exhaust worker thread pools",
+            "TimeLimiter enforces hard wall-clock bounds",
+            "Fallbacks require exact signatures plus Throwable"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Circuit Breakers & Sliding Window Internals →",
+          "narration": "That's how hard timeouts prevent thread exhaustion. In Part 2, we will examine how Circuit Breakers monitor failure rates and flip states to protect recovering services.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-circuit-breakers-and-sliding-windows",
+      "partTitle": "Circuit Breakers & Sliding Window Internals",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Resiliency • Part 2 of 4",
+          "headline": "Stop sending requests to a dead service.",
+          "highlightWord": "dead service",
+          "subline": "Continuing to hit an overloaded downstream service guarantees high latency and crashes.",
+          "narration": "When a service is down, waiting two seconds for every single call wastes threads and crushes a restarting server. A Circuit Breaker trips open to fail calls instantly without touching the network.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Circuit Breaker State Machine",
+          "subtitle": "Tripping from CLOSED to OPEN and probing in HALF_OPEN",
+          "nodes": [
+            {
+              "label": "CLOSED State",
+              "detail": "Normal traffic passes through; failure rates are monitored",
+              "tag": "Normal",
+              "accent": "emerald"
+            },
+            {
+              "label": "OPEN State",
+              "detail": "Fails fast with CallNotPermittedException immediately",
+              "tag": "Failsafe",
+              "accent": "amber"
+            },
+            {
+              "label": "HALF_OPEN State",
+              "detail": "Sends 5 trial probe requests after open duration expires",
+              "tag": "Probing",
+              "accent": "sky"
+            },
+            {
+              "label": "State Transition",
+              "detail": "Probes succeed -> CLOSED; probes fail -> OPEN",
+              "tag": "Decision",
+              "accent": "purple"
+            }
+          ],
+          "narration": "In the CLOSED state, normal traffic flows while tracking error rates. When failures exceed thresholds, the breaker opens, failing calls instantly. After a delay, HALF_OPEN sends a few probe requests to verify recovery.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-compare",
+          "kind": "compare",
+          "title": "Count-Based vs Time-Based Windows",
+          "top": {
+            "label": "Count-Based Window",
+            "badge": "Fixed Call Count",
+            "tone": "neutral",
+            "code": "slidingWindowType: COUNT_BASED\nslidingWindowSize: 50",
+            "points": [
+              "Evaluates last N calls regardless of elapsed time",
+              "Old failures stick around during quiet periods"
+            ]
+          },
+          "bottom": {
+            "label": "Time-Based Window",
+            "badge": "Time Buckets",
+            "tone": "good",
+            "code": "slidingWindowType: TIME_BASED\nslidingWindowSize: 30 # seconds",
+            "points": [
+              "Aggregates metrics over rolling time window",
+              "Old failures naturally expire during traffic drops"
+            ]
+          },
+          "narration": "Count-based windows evaluate the last N calls, meaning midnight errors can linger until morning. Time-based windows aggregate failures over a rolling time window, making them much safer for variable microservice traffic.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b4-term",
+          "kind": "terminal",
+          "title": "Configuring Circuit Breakers in YAML",
+          "caption": "Spring Boot resilience4j application.yml",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Circuit Breaker Spring Boot Configuration"
+            },
+            {
+              "kind": "command",
+              "text": "resilience4j.circuitbreaker.instances.recService:"
+            },
+            {
+              "kind": "output",
+              "text": "  slidingWindowType: TIME_BASED"
+            },
+            {
+              "kind": "output",
+              "text": "  failureRateThreshold: 50"
+            },
+            {
+              "kind": "output",
+              "text": "  waitDurationInOpenState: 15s"
+            },
+            {
+              "kind": "output",
+              "text": "  ignoreExceptions: [InvalidCustomerException]"
+            },
+            {
+              "kind": "success",
+              "text": "✓ 4xx client errors ignored from failure threshold calculation"
+            }
+          ],
+          "narration": "In application YAML, set failure rate thresholds, window sizes, and wait durations. Always configure ignoreExceptions for client validation errors like four-hundred-four or invalid inputs so bad requests do not trip your breaker.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Part 2 Locked In",
+          "takeaways": [
+            "OPEN circuit breaker fails fast without network calls",
+            "Time-based windows handle variable traffic patterns cleanly",
+            "Always ignore 4xx client exceptions in breaker rules"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Bulkheads & Retries with Exponential Full Jitter →",
+          "narration": "Now you understand circuit breaker state transitions. In Part 3, we will cover Bulkhead thread isolation and why retrying requires exponential backoff with full jitter.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-bulkheads-and-jittered-retries",
+      "partTitle": "Bulkheads & Exponential Backoff with Jitter",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Resiliency • Part 3 of 4",
+          "headline": "Naive retries will unleash a thundering herd.",
+          "highlightWord": "thundering herd",
+          "subline": "Retrying five hundred failed requests at fixed one-second intervals will instantly crash a recovering server.",
+          "narration": "If five hundred callers retry at the exact same fixed interval, they hit the recovering service in synchronized waves. That retry storm pushes downstream CPU right back to one hundred percent.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-compare",
+          "kind": "compare",
+          "title": "Semaphore vs ThreadPool Bulkhead",
+          "top": {
+            "label": "Semaphore Bulkhead",
+            "badge": "Zero Overhead",
+            "tone": "good",
+            "code": "@Bulkhead(name = \"catalog\", type = Bulkhead.Type.SEMAPHORE)",
+            "points": [
+              "Runs directly on caller thread",
+              "Preserves ThreadLocal security context automatically",
+              "Ideal for Java 21 Virtual Threads!"
+            ]
+          },
+          "bottom": {
+            "label": "ThreadPool Bulkhead",
+            "badge": "Isolated Pool",
+            "tone": "neutral",
+            "code": "@Bulkhead(name = \"rec\", type = Bulkhead.Type.THREADPOOL)",
+            "points": [
+              "Dispatches to dedicated worker thread pool",
+              "Enables TimeLimiter async task cancellation",
+              "Requires ContextPropagator for ThreadLocal state"
+            ]
+          },
+          "narration": "Semaphore bulkheads cap concurrency on the caller's thread with zero overhead, making them perfect for virtual threads. ThreadPool bulkheads isolate work in separate thread pools, allowing hard cancellation but requiring thread context propagation.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code",
+          "kind": "code-spotlight",
+          "title": "AWS Full Jitter Retry Strategy",
+          "filename": "FullJitterRetryFactory.java",
+          "code": "package com.example.storefront.config;\n\npublic class FullJitterRetryFactory {\n    public static Retry create(String name, Duration base, Duration max) {\n        IntervalFunction fullJitter = attempt -> {\n            long expDelay = base.toMillis() * (1L << Math.min(attempt - 1, 10));\n            long cap = Math.min(max.toMillis(), expDelay);\n            return ThreadLocalRandom.current().nextLong(0, cap + 1);\n        };\n        return Retry.of(name, RetryConfig.custom()\n                .maxAttempts(3)\n                .intervalFunction(fullJitter)\n                .build());\n    // ...",
+          "steps": [
+            {
+              "lines": [
+                5,
+                6,
+                7,
+                8
+              ],
+              "badge": "Full Jitter Algorithm",
+              "explanation": "Calculates exponential ceiling cap = min(max, base * 2^(attempt-1)), then picks random(0, cap).",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                9,
+                10,
+                11,
+                12
+              ],
+              "badge": "Resilience4j Custom Interval",
+              "explanation": "Configures max 3 attempts using custom jitter interval function to eliminate retry storms.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "To stop retry storms, calculate exponential delay, cap it, and select a random wait between zero and that cap. This Full Jitter pattern smoothly spreads retrying clients across time.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-term",
+          "kind": "terminal",
+          "title": "Testing Retries with Resilience4j",
+          "caption": "Simulating network blips and exponential backoff",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Initial attempt fails with IOException"
+            },
+            {
+              "kind": "error",
+              "text": "Attempt 1 failed: Connection refused. Retrying in 74ms..."
+            },
+            {
+              "kind": "comment",
+              "text": "# Exponential backoff + full jitter delay"
+            },
+            {
+              "kind": "error",
+              "text": "Attempt 2 failed: Connection refused. Retrying in 312ms..."
+            },
+            {
+              "kind": "success",
+              "text": "Attempt 3 succeeded! Response: HTTP 200 OK"
+            },
+            {
+              "kind": "comment",
+              "text": "# Never retry non-idempotent POST operations without idempotency keys!"
+            }
+          ],
+          "narration": "Notice how attempt one waits seventy-four milliseconds while attempt two waits three hundred twelve milliseconds. Remember to only retry idempotent requests like GET or PUT, never raw non-idempotent POST operations.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Part 3 Locked In",
+          "takeaways": [
+            "Semaphore bulkheads offer zero overhead for virtual threads",
+            "Full Jitter prevents thundering herd retry storms",
+            "Only retry idempotent operations to prevent duplicate state"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Aspect Precedence & Decorator Composition →",
+          "narration": "Now you have mastered bulkheads and jittered retries. In Part 4, we will dive into aspect wrapping order, proxy self-invocation bugs, and explicit programmatic composition.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-aspect-order-and-pitfalls",
+      "partTitle": "Aspect Order & Production Pitfalls",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Resiliency • Part 4 of 4",
+          "headline": "Spring aspect order can break your failure metrics.",
+          "highlightWord": "aspect order",
+          "subline": "Wrapping Retry outside CircuitBreaker counts every retry attempt as an extra failure.",
+          "narration": "By default, Resilience4j wraps Retry around CircuitBreaker. That means three failed retry attempts count as three distinct failures in your breaker window, causing the circuit to trip open prematurely.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Aspect Wrapping Order Dynamics",
+          "subtitle": "Default (Retry Outside) vs Custom (CircuitBreaker Outside)",
+          "nodes": [
+            {
+              "label": "Incoming Call",
+              "detail": "Execution enters Spring AOP proxy chain",
+              "tag": "Entry",
+              "accent": "sky"
+            },
+            {
+              "label": "Retry (Outermost)",
+              "detail": "Default: Each attempt enters CircuitBreaker independently",
+              "tag": "Default",
+              "accent": "amber"
+            },
+            {
+              "label": "CircuitBreaker (Innermost)",
+              "detail": "Records 3 failures for 1 user request attempt",
+              "tag": "Metrics",
+              "accent": "purple"
+            },
+            {
+              "label": "Swapped Order",
+              "detail": "CB outside Retry: Records 1 outcome for entire retry cycle",
+              "tag": "Custom",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "With default aspect order, Retry wraps CircuitBreaker, recording every retried attempt as a separate failure. Swapping aspect order in YAML makes CircuitBreaker wrap Retry, recording only one overall failure per request.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code",
+          "kind": "code-spotlight",
+          "title": "Explicit Programmatic Composition",
+          "filename": "ExplicitResilientCaller.java",
+          "code": "package com.example.storefront.client;\n\npublic class ExplicitResilientCaller {\n    private final CircuitBreaker cb;\n    private final Retry retry;\n    private final Bulkhead bulkhead;\n\n    public <T> T execute(Supplier<T> call, Supplier<T> fallback) {\n        return Decorators.ofSupplier(call)\n                .withBulkhead(bulkhead)\n                .withRetry(retry)\n                .withCircuitBreaker(cb)\n                .withFallback(throwable -> fallback.get())\n    // ...",
+          "steps": [
+            {
+              "lines": [
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "badge": "Decorators.ofSupplier()",
+              "explanation": "Explicitly orders Bulkhead (inner) -> Retry -> CircuitBreaker (outer). No Spring proxy hidden rules!",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                13
+              ],
+              "badge": "Graceful Fallback",
+              "explanation": "Returns degraded domain defaults instead of null to prevent downstream NullPointerExceptions.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Avoid Spring proxy self-invocation bugs and aspect ordering confusion by using Decorators dot ofSupplier. This programmatic pipeline makes the exact wrapping order explicit and bypasses proxy restrictions.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-compare",
+          "kind": "compare",
+          "title": "Fallback Null Trap vs Degraded Object",
+          "top": {
+            "label": "Returning Null",
+            "badge": "❌ DANGEROUS",
+            "tone": "bad",
+            "code": "private List<Product> fallback(Throwable ex) {\n    return null; // Triggers NPE in caller!\n}",
+            "points": [
+              "Causes unhandled NullPointerException in caller",
+              "Turns graceful degradation into HTTP 500 error"
+            ]
+          },
+          "bottom": {
+            "label": "Returning Degraded Domain State",
+            "badge": "✅ SAFE",
+            "tone": "good",
+            "code": "private List<Product> fallback(Throwable ex) {\n    return List.of(new Product(\"POPULAR_STARTER\"));\n}",
+            "points": [
+              "Returns valid fallback domain payload",
+              "Keeps storefront responsive during outages"
+            ]
+          },
+          "narration": "Never return null from a fallback method. Returning null causes a NullPointerException downstream, turning a graceful fallback into an HTTP five hundred error. Always return a clean degraded default object.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Resiliency Mastered!",
+          "takeaways": [
+            "Understand aspect order: Retry vs CircuitBreaker wrapping",
+            "Use programmatic Decorators to avoid proxy self-invocation traps",
+            "Return valid degraded objects instead of null from fallbacks"
+          ],
+          "command": "git checkout topic/level-11/resiliency-patterns",
+          "nextPartTeaser": "Full guide + JUnit 5 tests at ravishankar2463.github.io/java_hub",
+          "narration": "You just mastered Java resiliency patterns. Checkout the topic branch to run the verified Resilience4j code examples and JUnit tests yourself.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
