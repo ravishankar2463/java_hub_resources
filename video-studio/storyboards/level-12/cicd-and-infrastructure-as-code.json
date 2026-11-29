@@ -1,0 +1,580 @@
+{
+  "chapterId": "level-12/cicd-and-infrastructure-as-code",
+  "level": "level-12",
+  "levelLabel": "Level 12",
+  "slug": "cicd-and-infrastructure-as-code",
+  "chapterTitle": "CI/CD and Infrastructure as Code",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-12/cicd-and-infrastructure-as-code",
+  "branchName": "topic/level-12/cicd-and-infrastructure-as-code",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-automated-java21-pipelines",
+      "partTitle": "Automated Java 21 Delivery Pipelines",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "CI/CD & IaC • Part 1 of 4",
+          "headline": "Deploying with static cloud keys is a landmine.",
+          "highlightWord": "static cloud keys",
+          "subline": "Long-lived keys and mutable latest tags destroy security and reliable rollbacks.",
+          "narration": "Deploying production container images with latest tags and static AWS credentials is asking for a security breach and unrecoverable rollbacks.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "From Git PR to Immutable Cloud Deployment",
+          "subtitle": "Automated security scanning and ephemeral key exchange",
+          "nodes": [
+            {
+              "label": "PR & Push",
+              "detail": "Runs Maven verify on JDK 21 Temurin",
+              "tag": "Verification",
+              "accent": "sky"
+            },
+            {
+              "label": "Testcontainers",
+              "detail": "Executes integration tests on ephemeral containers",
+              "tag": "Testing",
+              "accent": "amber"
+            },
+            {
+              "label": "OIDC Auth",
+              "detail": "Exchanges GitHub token for short-lived AWS IAM role",
+              "tag": "Security",
+              "accent": "purple"
+            },
+            {
+              "label": "Immutable Push",
+              "detail": "Tags image with Git SHA and pushes to ECR",
+              "tag": "Publish",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "When code hits Git, your pipeline builds with JDK 21, runs real Testcontainers tests, mints short-lived AWS credentials via OIDC, and tags the container image strictly with its immutable Git commit SHA.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-gha",
+          "kind": "code-spotlight",
+          "title": "Secure GitHub Actions Workflow",
+          "filename": "ci-cd.yml",
+          "code": "permissions:\n  id-token: write\n  contents: read\nsteps:\n  - uses: actions/setup-java@v4\n    with:\n      java-version: '21'\n      distribution: temurin\n  - run: ./mvnw package -DskipTests\n  - uses: aws-actions/configure-aws-credentials@v4\n    with:\n      role-to-assume: ${{ vars.AWS_ROLE }}\n  - run: docker push ecr-repo:${GITHUB_SHA}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3
+              ],
+              "badge": "OIDC Scope",
+              "explanation": "Grants id-token write so GitHub mints short-lived cloud credentials without static keys.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                4,
+                5,
+                6,
+                7
+              ],
+              "badge": "JDK 21 Setup",
+              "explanation": "Pins Java 21 Temurin with automatic Maven dependency caching.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                10,
+                11,
+                12
+              ],
+              "badge": "Immutable Tag",
+              "explanation": "Pushes container image tagged strictly with Git SHA instead of mutable latest.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Notice how narrow permissions grant id-token write only when needed. The workflow sets up pinned Java 21, assumes an IAM role securely without static keys, and pushes an immutable SHA container image.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-compare-gitops",
+          "kind": "compare",
+          "title": "CI Push vs. GitOps Pull",
+          "top": {
+            "label": "CI Push (Helm Direct)",
+            "badge": "Cluster Keys in CI",
+            "tone": "neutral",
+            "code": "helm upgrade --install order-service ./chart \\\n  --set image.tag=${CI_COMMIT_SHA}",
+            "points": [
+              "CI runner requires cluster admin write access",
+              "Manual cluster changes cause unmonitored drift"
+            ]
+          },
+          "bottom": {
+            "label": "GitOps Pull (ArgoCD / Flux)",
+            "badge": "In-Cluster Controller",
+            "tone": "good",
+            "code": "git commit -m \"Update image tag to ${SHA}\"\ngit push origin main",
+            "points": [
+              "No Kubernetes write credentials reside in CI",
+              "In-cluster controller detects and reverts drift automatically"
+            ]
+          },
+          "narration": "Push CI gives deployment scripts full write access to your Kubernetes cluster. A GitOps pull controller like ArgoCD resides inside the cluster, watching Git manifests and reverting configuration drift automatically.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "OIDC federation replaces static cloud access keys",
+            "Immutable Git SHA tags make rollbacks deterministic",
+            "GitOps controllers eliminate cluster credentials from CI"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Infrastructure as Code with Terraform & State Locking →",
+          "narration": "That is automated delivery done right. In Part 2, we will examine Infrastructure as Code with Terraform and state locking to prevent accidental resource deletion.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-terraform-infrastructure-as-code",
+      "partTitle": "Infrastructure as Code & State Locking",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Terraform & IaC • Part 2 of 4",
+          "headline": "Concurrent terraform applies will wipe your cloud state.",
+          "highlightWord": "wipe your cloud state",
+          "subline": "Without state locking, two parallel CI runs will overwrite infrastructure state files.",
+          "narration": "Executing concurrent terraform applies without remote state locking will corrupt your state file and leave orphaned cloud resources floating in production.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-flow-tf",
+          "kind": "flow-diagram",
+          "title": "Safe Terraform Execution Pipeline",
+          "subtitle": "Declarative cloud changes with locked execution plans",
+          "nodes": [
+            {
+              "label": "Declarative HCL",
+              "detail": "Defines VPCs, EKS clusters, and Aurora databases",
+              "tag": "Source",
+              "accent": "sky"
+            },
+            {
+              "label": "S3 Backend & Lock",
+              "detail": "Acquires state lock using S3 conditional writes",
+              "tag": "Locking",
+              "accent": "amber"
+            },
+            {
+              "label": "Plan Generation",
+              "detail": "Outputs compiled tfplan file for code review",
+              "tag": "Review",
+              "accent": "purple"
+            },
+            {
+              "label": "Targeted Apply",
+              "detail": "Applies exact saved tfplan against AWS infrastructure",
+              "tag": "Execution",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Terraform compares declared HCL files against existing cloud resources. It locks the remote state in S3, computes the plan output, and enforces human review before executing structural cloud changes.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-code-tf",
+          "kind": "code-spotlight",
+          "title": "Production Terraform Backend & Guardrails",
+          "filename": "main.tf",
+          "code": "terraform {\n  backend \"s3\" {\n    bucket       = \"acme-tf-state\"\n    key          = \"prod/terraform.tfstate\"\n    use_lockfile = true\n  }\n}\nresource \"aws_rds_cluster\" \"db\" {\n  manage_master_user_password = true\n  deletion_protection         = true\n  lifecycle { prevent_destroy = true }\n}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3,
+                4,
+                5
+              ],
+              "badge": "Native S3 Locking",
+              "explanation": "Terraform 1.10+ uses native S3 lockfiles via conditional writes.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                9
+              ],
+              "badge": "Managed Credentials",
+              "explanation": "Delegates database admin credentials straight to AWS Secrets Manager.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                10,
+                11
+              ],
+              "badge": "Double Destroy Guard",
+              "explanation": "Combines cloud deletion protection with Terraform lifecycle prevent destroy.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Setting use lockfile true uses native S3 locking so parallel runs fail fast. AWS Secrets Manager handles database credentials automatically, while lifecycle prevent destroy shields your database from accidental termination.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-term-plan",
+          "kind": "terminal",
+          "title": "Executing Safe Terraform Deployments",
+          "caption": "Always apply saved plan files in automation",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Initialize backend and modules"
+            },
+            {
+              "kind": "command",
+              "text": "terraform init"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Generate and output reviewable plan"
+            },
+            {
+              "kind": "command",
+              "text": "terraform plan -var-file=\"prod.tfvars\" -out=tfplan"
+            },
+            {
+              "kind": "success",
+              "text": "Plan: 2 to add, 1 to change, 0 to destroy."
+            },
+            {
+              "kind": "comment",
+              "text": "# 3. Apply the exact saved plan file"
+            },
+            {
+              "kind": "command",
+              "text": "terraform apply tfplan"
+            },
+            {
+              "kind": "success",
+              "text": "Apply complete! Resources: 2 added, 1 changed, 0 destroyed."
+            }
+          ],
+          "narration": "Always generate an execution plan output file with terraform plan. Reviewing the exact plan file before running terraform apply guarantees your deployment executes only what team members reviewed and approved.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Part 2 Locked In",
+          "takeaways": [
+            "S3 backend lockfiles prevent concurrent state corruption",
+            "AWS Secrets Manager hides DB credentials from state",
+            "Always apply a saved tfplan file to avoid drift"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Zero-Downtime Blue/Green & Canary Deployments →",
+          "narration": "Infrastructure is locked down. In Part 3, we explore zero-downtime Blue/Green and Canary deployment strategies to upgrade running apps without dropping traffic.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-zero-downtime-deployments",
+      "partTitle": "Zero-Downtime Rollout Strategies",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Deployments • Part 3 of 4",
+          "headline": "Default container restarts sever in-flight HTTP requests.",
+          "highlightWord": "sever in-flight requests",
+          "subline": "Without graceful shutdown, terminating pods immediately drop active user connections.",
+          "narration": "Deploying a new container version without graceful shutdown settings causes Kubernetes to cut off active user requests mid-flight.",
+          "durationSec": 8,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-compare-deploy",
+          "kind": "compare",
+          "title": "Blue/Green vs. Canary Deployments",
+          "top": {
+            "label": "Blue / Green Stack",
+            "badge": "2x Compute Cost",
+            "tone": "neutral",
+            "code": "# Load Balancer switches traffic instantly\nkubectl patch service order-svc -p '{\"spec\":{\"selector\":{\"version\":\"v2\"}}}'",
+            "points": [
+              "Full environment separation before traffic cutover",
+              "Instant rollback by flipping router back to Blue"
+            ]
+          },
+          "bottom": {
+            "label": "Canary Rollout (Argo Rollouts)",
+            "badge": "Minimal Blast Radius",
+            "tone": "good",
+            "code": "steps:\n- setWeight: 5\n- pause: { duration: 10m }\n- setWeight: 50",
+            "points": [
+              "Routes 5% traffic to v2 while 95% stays on v1",
+              "Automated rollback on latency or error rate spikes"
+            ]
+          },
+          "narration": "Blue/Green deployment runs two identical environments for instant traffic switching at double compute cost. Canary deployment shifts a small percentage of traffic dynamically while monitoring error rates to limit blast radius.",
+          "durationSec": 15,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-shutdown",
+          "kind": "code-spotlight",
+          "title": "Spring Boot & K8s Graceful Shutdown",
+          "filename": "application.yml",
+          "code": "server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 30s\n# Kubernetes Container Lifecycle\nlifecycle:\n  preStop:\n    exec:\n      command: [\"sh\", \"-c\", \"sleep 10\"]",
+          "steps": [
+            {
+              "lines": [
+                2
+              ],
+              "badge": "Graceful Shutdown",
+              "explanation": "Instructs Spring Boot to finish active HTTP requests before exiting.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                4,
+                5
+              ],
+              "badge": "Phase Timeout",
+              "explanation": "Gives in-flight business processes up to 30 seconds to complete cleanly.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                8,
+                9,
+                10
+              ],
+              "badge": "preStop Sleep",
+              "explanation": "Delays SIGTERM so ingress routers remove pod IP from endpoint pools first.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Configuring graceful shutdown ensures Spring Boot finishes in-flight requests. Adding a K8s preStop sleep gives load balancers time to stop routing fresh traffic to the pod before JVM termination.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-flow-canary",
+          "kind": "flow-diagram",
+          "title": "Automated Canary Release Verification",
+          "subtitle": "Progressive traffic steps paired with business health checks",
+          "nodes": [
+            {
+              "label": "Initial Shift",
+              "detail": "Routes 5% of production traffic to Canary v2",
+              "tag": "Step 1",
+              "accent": "sky"
+            },
+            {
+              "label": "Health Checks",
+              "detail": "Monitors HTTP 5xx errors, P99 latency & GC pauses",
+              "tag": "Infra KPI",
+              "accent": "amber"
+            },
+            {
+              "label": "Domain Validation",
+              "detail": "Verifies business metrics like order completions",
+              "tag": "Domain KPI",
+              "accent": "purple"
+            },
+            {
+              "label": "Promotion",
+              "detail": "Steps up to 100% traffic or triggers auto-rollback",
+              "tag": "Finalize",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "A robust canary pipeline routes five percent traffic to v2. It evaluates infrastructure signals alongside domain metrics like completed orders, automatically rolling back if latency spikes or HTTP errors rise.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Part 3 Locked In",
+          "takeaways": [
+            "Graceful shutdown + preStop sleep prevents dropped requests",
+            "Blue/Green gives instant rollback; Canary minimizes blast radius",
+            "Pair HTTP 5xx monitoring with business domain metrics"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Expand & Contract Database Migrations →",
+          "narration": "Zero-downtime application updates are locked in. In Part 4, we tackle the hardest piece: zero-downtime database schema migrations with Expand and Contract.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-database-expand-and-contract",
+      "partTitle": "Zero-Downtime Database Migrations",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Database Rollouts • Part 4 of 4",
+          "headline": "Renaming a SQL column breaks active application pods.",
+          "highlightWord": "breaks active pods",
+          "subline": "Single-step destructive schema changes cause instant query failures during rollouts.",
+          "narration": "Renaming a database column in a single migration script instantly breaks every running application instance during a zero-downtime rollout.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-compare-schema",
+          "kind": "compare",
+          "title": "Single ALTER vs. Expand and Contract",
+          "top": {
+            "label": "Single ALTER RENAME",
+            "badge": "❌ Breaks v1 Apps",
+            "tone": "bad",
+            "code": "-- Immediately breaks live v1 queries!\nALTER TABLE customers \n  RENAME COLUMN customer_address TO shipping_address;",
+            "points": [
+              "v1 application pods fail with missing-column SQL errors",
+              "Requires total system downtime to deploy safely"
+            ]
+          },
+          "bottom": {
+            "label": "Expand and Contract Pattern",
+            "badge": "✅ 100% Uptime",
+            "tone": "good",
+            "code": "-- Phase 1: Add new nullable column\nALTER TABLE customers ADD COLUMN shipping_address TEXT;\n-- v1 and v2 write both columns concurrently",
+            "points": [
+              "Keeps database compatible across multiple app versions",
+              "Safely backfills historical data in background batches"
+            ]
+          },
+          "narration": "Executing a single alter table rename breaks old application pods instantly. Expand and Contract separates destructive schema changes across three releases so old and new application versions remain compatible.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-sql",
+          "kind": "code-spotlight",
+          "title": "PostgreSQL Non-Blocking Schema Evolution",
+          "filename": "V2__expand_shipping_address.sql",
+          "code": "-- Phase 1: Expand (Add nullable column)\nALTER TABLE customers ADD COLUMN shipping_address TEXT;\n-- Phase 2: Add constraint without blocking writes\nALTER TABLE customers\n  ADD CONSTRAINT check_shipping_not_null\n  CHECK (shipping_address IS NOT NULL) NOT VALID;\nALTER TABLE customers\n  VALIDATE CONSTRAINT check_shipping_not_null;\n-- Non-blocking Index Creation\nCREATE UNIQUE INDEX CONCURRENTLY idx_cust_ref\n  ON customers (account_ref);",
+          "steps": [
+            {
+              "lines": [
+                2
+              ],
+              "badge": "Expand Column",
+              "explanation": "Adds nullable column without taking table locks or breaking existing code.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "badge": "Safe Constraint",
+              "explanation": "Adds check constraint as NOT VALID, then validates existing rows without exclusive locks.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                10,
+                11
+              ],
+              "badge": "Concurrent Index",
+              "explanation": "Builds unique index in background without blocking write queries on busy tables.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Adding columns as nullable avoids table locks. Enforcing constraints using NOT VALID followed by VALIDATE CONSTRAINT scans existing rows safely, while CREATE INDEX CONCURRENTLY builds indexes without stopping writes.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-term-flyway",
+          "kind": "terminal",
+          "title": "Pre-Deploy Migration Job Execution",
+          "caption": "Run Flyway migrations before rolling out pod replicas",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Run migration in isolated pre-deploy job"
+            },
+            {
+              "kind": "command",
+              "text": "kubectl apply -f k8s/flyway-migration-job.yaml"
+            },
+            {
+              "kind": "output",
+              "text": "job.batch/db-migration-v2-1 created"
+            },
+            {
+              "kind": "command",
+              "text": "kubectl wait --for=condition=complete job/db-migration-v2-1"
+            },
+            {
+              "kind": "success",
+              "text": "job.batch/db-migration-v2-1 condition met"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Proceed with application rolling upgrade"
+            },
+            {
+              "kind": "command",
+              "text": "kubectl rollout status deployment/order-service"
+            },
+            {
+              "kind": "success",
+              "text": "deployment \"order-service\" successfully rolled out"
+            }
+          ],
+          "narration": "Execute database migrations inside a dedicated pre-deploy Kubernetes Job rather than application startup routines. This guarantees schema migrations run exactly once without multi-replica concurrency issues.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "CI/CD & IaC Mastered!",
+          "takeaways": [
+            "Expand & Contract pattern enables zero-downtime schema changes",
+            "Use NOT VALID and CONCURRENTLY to prevent PostgreSQL locks",
+            "Run Flyway migrations in pre-deploy K8s jobs, not inside app startup"
+          ],
+          "command": "git checkout topic/level-12/cicd-and-infrastructure-as-code",
+          "nextPartTeaser": "Full guide + interactive labs at ravishankar2463.github.io/java_hub",
+          "narration": "You just mastered CI/CD pipelines, Terraform IaC, zero-downtime deployments, and safe database schema evolution. Checkout the companion branch to run the complete hands-on lab!",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
