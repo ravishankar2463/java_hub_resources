@@ -1,0 +1,476 @@
+{
+  "chapterId": "level-7/nosql-databases",
+  "level": "level-7",
+  "levelLabel": "Level 7",
+  "slug": "nosql-databases",
+  "chapterTitle": "NoSQL Databases",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-7/nosql-databases",
+  "branchName": "topic/level-7/nosql-databases",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-polyglot-persistence-and-distributed-theorems",
+      "partTitle": "Polyglot Persistence, CAP & PACELC Theorems",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "NoSQL Architecture • Part 1 of 4",
+          "headline": "Do not default to NoSQL on day one.",
+          "highlightWord": "default to NoSQL",
+          "subline": "Adding specialized databases creates massive operational work. Start with PostgreSQL.",
+          "narration": "Python or JS developers often throw NoSQL at everything. But adding specialized databases creates massive operational work. Before adding cluster complexity, evaluate if PostgreSQL JSONB already solves your problem cleanly.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-compare",
+          "kind": "compare",
+          "title": "PostgreSQL JSONB vs. Premature NoSQL",
+          "top": {
+            "label": "PostgreSQL JSONB Default",
+            "badge": "ACID + Flexibility",
+            "tone": "good",
+            "code": "SELECT * FROM orders WHERE meta->>'tier' = 'VIP';",
+            "points": [
+              "Combines relational integrity with JSON flexibility",
+              "Handles tens of thousands of QPS via HikariCP"
+            ]
+          },
+          "bottom": {
+            "label": "Premature Polyglot Stack",
+            "badge": "High Tax",
+            "tone": "bad",
+            "code": "// Separate Mongo, Redis, and SQL clusters on day 1",
+            "points": [
+              "Validation logic sprawls into application layer",
+              "Cross-database sync failures and operational fatigue"
+            ]
+          },
+          "narration": "PostgreSQL supports JSONB columns with GIN indexes and handles tens of thousands of queries per second. Default to PostgreSQL until data structures or scale strictly require a specialized engine.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-flow",
+          "kind": "flow-diagram",
+          "title": "Distributed Trade-Offs: CAP & PACELC",
+          "subtitle": "Network partitions force explicit cluster behavior trade-offs",
+          "nodes": [
+            {
+              "label": "Network Partition (P)",
+              "detail": "Cross-AZ network links drop packets between cluster nodes",
+              "tag": "Trigger",
+              "accent": "amber"
+            },
+            {
+              "label": "CP System (MongoDB)",
+              "detail": "Rejects writes on minority partition to guarantee linear consistency",
+              "tag": "Consistency",
+              "accent": "purple"
+            },
+            {
+              "label": "AP System (Cassandra)",
+              "detail": "Accepts writes everywhere and reconciles conflicts later",
+              "tag": "Availability",
+              "accent": "sky"
+            },
+            {
+              "label": "PACELC Normal (Else)",
+              "detail": "Balances Latency vs Consistency during normal execution",
+              "tag": "PACELC",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "During a network partition, CAP requires choosing Consistency or Availability. Under normal execution, PACELC reminds us that waiting for synchronous multi-node replication trades higher latency for stronger data consistency.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b4-term-cap",
+          "kind": "terminal",
+          "title": "Simulating Majority Write Concern in MongoDB",
+          "caption": "CP systems reject minority writes during partitions",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Disconnect secondary node from bridge network"
+            },
+            {
+              "kind": "command",
+              "text": "docker network disconnect bridge mongo-sec-1"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Query cluster with majority write concern"
+            },
+            {
+              "kind": "command",
+              "text": "mongosh --eval \"db.orders.insertOne({id: 101}, {w: 'majority'})\""
+            },
+            {
+              "kind": "success",
+              "text": "{ acknowledged: true, insertedId: 101 }"
+            }
+          ],
+          "narration": "When a network partition strikes, MongoDB configured with majority write concern requires a quorum. If reachable primary nodes form a majority, writes succeed cleanly; otherwise minority nodes reject writes to prevent state divergence.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Polyglot Basics Mastered",
+          "takeaways": [
+            "Default to PostgreSQL JSONB before introducing NoSQL",
+            "CAP forces Consistency or Availability during partitions",
+            "PACELC balances Latency versus Consistency in normal operation"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): MongoDB document modeling & avoiding the 16MB limit →",
+          "narration": "That covers distributed database trade-offs. In Part 2, we dive into MongoDB document aggregates, embedding rules, and how to avoid the deadly sixteen megabyte document limit.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-mongodb-document-stores-and-modeling",
+      "partTitle": "MongoDB Document Modeling & Spring Data",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "MongoDB Modeling • Part 2 of 4",
+          "headline": "Unbounded arrays will crash your MongoDB collection.",
+          "highlightWord": "crash your MongoDB",
+          "subline": "When a document crosses 16 megabytes, WiredTiger outright rejects your write.",
+          "narration": "Pushing every user comment or audit log into a single MongoDB document array will crash your database collection. When a document crosses sixteen megabytes, the engine outright rejects your write.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-compare",
+          "kind": "compare",
+          "title": "Embedding vs. Referencing in MongoDB",
+          "top": {
+            "label": "Unbounded Array Antipattern",
+            "badge": "❌ 16 MB LIMIT",
+            "tone": "bad",
+            "code": "// Document holding 100k comments in one array\n{\n  _id: \"post-1\",\n  comments: [ ...100k elements... ]\n}",
+            "points": [
+              "Hits 16 MB BSON document size boundary",
+              "Severe WiredTiger cache pressure & page re-writes"
+            ]
+          },
+          "bottom": {
+            "label": "Parent Reference Pattern",
+            "badge": "✅ SCALABLE",
+            "tone": "good",
+            "code": "// Comment stored in separate collection\n{\n  _id: \"comm-901\",\n  postId: \"post-1\",\n  text: \"Great article!\"\n}",
+            "points": [
+              "Unbounded growth handled via indexed postId",
+              "Fast document lookups without bloated payloads"
+            ]
+          },
+          "narration": "Embed bounded one-to-few data like order line items inside parent documents. For unbounded collections like comments or audit logs, reference parent IDs from a separate collection to prevent oversized documents.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-code-entity",
+          "kind": "code-spotlight",
+          "title": "Spring Data MongoDB Document Mapping",
+          "filename": "OrderDocument.java",
+          "code": "@Document(collection = \"orders\")\n@CompoundIndex(def = \"{'customerId': 1, 'placedAt': -1}\")\npublic class OrderDocument {\n    @Id\n    private String id;\n    private String customerId;\n    private List<OrderLineItem> items;\n    private BigDecimal totalAmount;\n\n    public record OrderLineItem(String sku, String name, BigDecimal price) {}\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2
+              ],
+              "badge": "@Document & Index",
+              "explanation": "Maps class to orders collection and defines compound index for customer queries.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                7
+              ],
+              "badge": "Embedded BSON Array",
+              "explanation": "Embeds line items as a finite array owned strictly by this order.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Spring Data maps classes using Document annotations. CompoundIndex creates fast index paths for customer queries, while embedded record lists store bounded line items directly inside the document BSON payload.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-code-template",
+          "kind": "code-spotlight",
+          "title": "Atomic Field Updates via MongoTemplate",
+          "filename": "OrderDocumentService.java",
+          "code": "@Service\npublic class OrderDocumentService {\n    private final MongoTemplate mongoTemplate;\n\n    public OrderDocumentService(MongoTemplate mongoTemplate) {\n        this.mongoTemplate = mongoTemplate;\n    }\n\n    public boolean markShipped(String orderId) {\n        Query q = Query.query(Criteria.where(\"_id\").is(orderId).and(\"status\").is(\"PAID\"));\n        Update u = new Update().set(\"status\", \"SHIPPED\");\n        return mongoTemplate.updateFirst(q, u, OrderDocument.class).getModifiedCount() == 1;\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                10,
+                11
+              ],
+              "badge": "Criteria & Update",
+              "explanation": "Targets exact match and modifies single field without full record rewrites.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                12
+              ],
+              "badge": "updateFirst()",
+              "explanation": "Executes single-document atomic update inside the MongoDB engine.",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Avoid reading and writing entire documents back across the network to change a single field. Use MongoTemplate updateFirst with explicit Criteria to perform single-document atomic updates directly in the database engine.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Document Stores Mastered",
+          "takeaways": [
+            "Embed bounded data; reference unbounded arrays in separate collections",
+            "Respect the 16 MB BSON document size limit to avoid write rejections",
+            "Use MongoTemplate updateFirst for atomic field-level updates"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Redis Cache-Aside & Lua script rate limiters →",
+          "narration": "Now you know how to model MongoDB documents safely. In Part 3, we configure Spring Data Redis, fix JDK serialization bugs, and build Lua rate limiters.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-redis-caching-and-rate-limiting",
+      "partTitle": "Redis Cache-Aside & Atomic Lua Rate Limiting",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Redis Caching • Part 3 of 4",
+          "headline": "Default RedisTemplate serialization pollutes production keys.",
+          "highlightWord": "pollutes production keys",
+          "subline": "Unconfigured templates write unreadable JDK binary blobs into Redis.",
+          "narration": "Default RedisTemplate settings in Spring Boot dump unreadable JDK binary headers into your cache keys. You must configure explicit String and JSON serializers before deploying to production.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-code-config",
+          "kind": "code-spotlight",
+          "title": "Configuring Jackson Serialization for Redis",
+          "filename": "RedisConfig.java",
+          "code": "@Configuration\npublic class RedisConfig {\n    @Bean\n    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory factory) {\n        RedisTemplate<String, Object> template = new RedisTemplate<>();\n        template.setConnectionFactory(factory);\n        template.setKeySerializer(new StringRedisSerializer());\n        template.setValueSerializer(new GenericJackson2JsonRedisSerializer());\n        return template;\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                7,
+                8
+              ],
+              "badge": "String & Jackson",
+              "explanation": "Replaces JDK binary serialization with plain String keys and JSON values.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "By default, Spring uses JDK binary serialization. Configure StringRedisSerializer for keys and Jackson serializers for values to keep keys readable and values independent of Java class versions.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b3-flow",
+          "kind": "flow-diagram",
+          "title": "Cache-Aside & Eviction Sequence",
+          "subtitle": "Read from cache, fallback to SQL, evict on update",
+          "nodes": [
+            {
+              "label": "Spring Boot App",
+              "detail": "Receives lookup request for Product ID 42",
+              "tag": "Client",
+              "accent": "sky"
+            },
+            {
+              "label": "Redis Cache",
+              "detail": "Sub-millisecond GET lookup; returns null on cache miss",
+              "tag": "In-Memory",
+              "accent": "amber"
+            },
+            {
+              "label": "PostgreSQL DB",
+              "detail": "Queries SQL table on miss, populates Redis key with TTL",
+              "tag": "Primary",
+              "accent": "purple"
+            },
+            {
+              "label": "Cache Eviction",
+              "detail": "Deletes Redis key on price updates to prevent stale reads",
+              "tag": "Evict",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "In Cache-Aside, check Redis first. On miss, load from PostgreSQL and write to Redis with a TTL. When updates occur, evict the key immediately instead of mutating it to avoid race conditions.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b4-code-limiter",
+          "kind": "code-spotlight",
+          "title": "Atomic Rolling Window Rate Limiter via Lua",
+          "filename": "RollingWindowRateLimiter.java",
+          "code": "@Component\npublic class RollingWindowRateLimiter {\n    private static final String LUA = \"local k, now, start, max = KEYS[1], tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\\nredis.call('ZREMRANGEBYSCORE', k, 0, start)\\nif redis.call('ZCARD', k) >= max then return 0 end\\nredis.call('ZADD', k, now, ARGV[4])\\nreturn 1\";\n\n    public boolean allow(StringRedisTemplate template, String user, int max) {\n        DefaultRedisScript<Long> script = new DefaultRedisScript<>(LUA, Long.class);\n        long now = System.currentTimeMillis();\n        Long res = template.execute(script, List.of(\"rate:\" + user), String.valueOf(now), String.valueOf(now - 60000), String.valueOf(max), UUID.randomUUID().toString());\n        return Long.valueOf(1L).equals(res);\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4
+              ],
+              "badge": "Lua Script ZSet",
+              "explanation": "Removes expired timestamps and adds new request entry atomically.",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Simple counter keys cause boundary burst bugs. Sorted Sets track exact timestamps over rolling windows, while running inside a single Lua script guarantees atomicity across distributed application instances.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Redis Patterns Mastered",
+          "takeaways": [
+            "Replace JDK binary serializers with String and Jackson serializers",
+            "Evict Redis keys during database updates to prevent stale read races",
+            "Execute multi-step Redis operations inside Lua scripts for atomicity"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Deep graph traversals with Neo4j & index-free adjacency →",
+          "narration": "Redis patterns locked in. In Part 4, we explore Neo4j, Cypher query syntax, and how index-free adjacency replaces expensive SQL multi-table joins.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-graph-databases-and-neo4j",
+      "partTitle": "Graph Databases & Neo4j Index-Free Adjacency",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Neo4j Graph Database • Part 4 of 4",
+          "headline": "A 4-hop relational join will kill your database CPU.",
+          "highlightWord": "4-hop relational join",
+          "subline": "B-Tree index lookups fan out exponentially. Neo4j walks direct memory pointers.",
+          "narration": "Running a four-hop social graph join in PostgreSQL will lock your database under heavy CPU load. Native graph databases traverse direct memory pointers in constant time per hop.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Index-Free Adjacency vs. Relational Joins",
+          "subtitle": "Direct pointer walks eliminate exponential join table scans",
+          "nodes": [
+            {
+              "label": "PostgreSQL 4-Hop Join",
+              "detail": "O(log N) B-Tree index scan per join table lookup across full table",
+              "tag": "Relational",
+              "accent": "amber"
+            },
+            {
+              "label": "Neo4j Entry Lookup",
+              "detail": "O(log N) global index lookup used only once to locate start node",
+              "tag": "Start Node",
+              "accent": "sky"
+            },
+            {
+              "label": "Index-Free Adjacency",
+              "detail": "O(1) direct physical memory pointer traversal to adjacent nodes",
+              "tag": "Pointer Walk",
+              "accent": "emerald"
+            },
+            {
+              "label": "Local Subgraph Walk",
+              "detail": "Query time depends strictly on local neighborhood, not total database size",
+              "tag": "Constant Cost",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Relational joins require repeated log N index searches. Neo4j uses index-free adjacency: once the entry node is located, stepping to neighbors follows direct physical pointers in O(1) time regardless of total database size.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-node",
+          "kind": "code-spotlight",
+          "title": "Mapping Nodes & Relationships in Spring Data Neo4j",
+          "filename": "PersonNode.java",
+          "code": "@Node(\"Person\")\npublic class PersonNode {\n    @Id @GeneratedValue\n    private Long id;\n    private String email;\n    private String name;\n\n    @Relationship(type = \"FRIENDS_WITH\", direction = Relationship.Direction.OUTGOING)\n    private Set<PersonNode> friends = new HashSet<>();\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                7
+              ],
+              "badge": "@Node & @Relationship",
+              "explanation": "Maps domain entities to graph nodes and outgoing edges directly in Java.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Spring Data Neo4j maps domain classes to property graph entities. Node marks entity labels, while Relationship defines directed outgoing edges stored as direct physical pointers.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-code-cypher",
+          "kind": "code-spotlight",
+          "title": "Cypher Multi-Hop Recommendation Query",
+          "filename": "PersonGraphRepository.java",
+          "code": "public interface PersonGraphRepository extends Neo4jRepository<PersonNode, Long> {\n    public record Recommendation(String name, long mutualConnections) {}\n\n    @Query(\"MATCH (u:Person {email: $email})-[:FRIENDS_WITH*2..3]-(candidate:Person) \" +\n           \"WHERE NOT (u)-[:FRIENDS_WITH]-(candidate) AND u <> candidate \" +\n           \"RETURN candidate.name AS name, count(*) AS mutualConnections \" +\n           \"ORDER BY mutualConnections DESC LIMIT 10\")\n    List<Recommendation> findRecommendations(@Param(\"email\") String email);\n}",
+          "steps": [
+            {
+              "lines": [
+                4,
+                7
+              ],
+              "badge": "Cypher MATCH",
+              "explanation": "Matches 2 to 3 hop relationship paths using declarative ASCII arrow patterns.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "Cypher matches relationships visually using ASCII syntax. This query walks two to three hops along FRIENDS WITH edges, excludes existing direct connections, and ranks recommendation candidates by mutual links.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "NoSQL Architecture Complete!",
+          "takeaways": [
+            "Neo4j index-free adjacency turns expensive joins into O(1) pointer walks",
+            "Use Cypher match statements for declarative multi-hop relationship queries",
+            "Keep PostgreSQL as primary ledger; project graph relationships asynchronously"
+          ],
+          "command": "git checkout topic/level-7/nosql-databases",
+          "nextPartTeaser": "Full guide + runnable labs at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered NoSQL architectures. Checkout the companion branch to run the MongoDB, Redis, and Neo4j integration tests on Java 21.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
