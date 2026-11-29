@@ -1,0 +1,674 @@
+{
+  "chapterId": "level-13/system-design-scalability-patterns",
+  "level": "level-13",
+  "levelLabel": "Level 13",
+  "slug": "system-design-scalability-patterns",
+  "chapterTitle": "System Design: Scalability Patterns",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-13/system-design-scalability-patterns",
+  "branchName": "topic/level-13/system-design-scalability-patterns",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-cap-and-pacelc-tradeoffs",
+      "partTitle": "CAP vs. PACELC: Everyday System Trade-Offs",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Scalability • Part 1 of 5",
+          "headline": "CAP theorem doesn't tell you what happens when your network is healthy.",
+          "highlightWord": "healthy",
+          "subline": "CAP only kicks in during partitions. PACELC explains your everyday latency trade-offs.",
+          "narration": "Most engineers quote CAP theorem for distributed databases, but CAP only tells you what happens during a network outage. What about the ninety-nine percent of the time when everything is working fine?",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-flow",
+          "kind": "flow-diagram",
+          "title": "PACELC Theorem Decision Tree",
+          "subtitle": "Network Partitions vs Normal Operation",
+          "nodes": [
+            {
+              "label": "Network Partition (P)",
+              "detail": "Must trade Availability (A) for Consistency (C)",
+              "tag": "Partition",
+              "accent": "amber"
+            },
+            {
+              "label": "Normal Operation (E)",
+              "detail": "Must trade Latency (L) for Consistency (C)",
+              "tag": "Healthy",
+              "accent": "sky"
+            },
+            {
+              "label": "PC / EC Systems",
+              "detail": "PostgreSQL sync, Spanner: waits for sync commit across nodes",
+              "tag": "Strict",
+              "accent": "purple"
+            },
+            {
+              "label": "PA / EL Systems",
+              "detail": "Cassandra, DynamoDB: acknowledges local write for low latency",
+              "tag": "Eventual",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Under PACELC, if there is a partition, you choose Availability or Consistency. Else during normal operation, you choose Latency or Consistency. Synchronous commits trade latency for guaranteed freshness.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-compare",
+          "kind": "compare",
+          "title": "Database PACELC Classifications",
+          "top": {
+            "label": "PostgreSQL Sync / Spanner",
+            "badge": "PC / EC",
+            "tone": "good",
+            "code": "-- Waits for replica sync commit before returning\nSET synchronous_commit = on;",
+            "points": [
+              "Guarantees linearizable consistency",
+              "Higher write latency per transaction"
+            ]
+          },
+          "bottom": {
+            "label": "Cassandra / DynamoDB Default",
+            "badge": "PA / EL",
+            "tone": "neutral",
+            "code": "// Returns after local ack, replicates asynchronously\nCONSISTENCY ONE;",
+            "points": [
+              "Sub-millisecond write response",
+              "Replicas briefly serve stale reads"
+            ]
+          },
+          "narration": "Postgres with synchronous standbys chooses consistency over latency. DynamoDB and Cassandra default to async replication for sub-millisecond writes, letting readers catch up milliseconds later.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b4-term-partition",
+          "kind": "terminal",
+          "title": "Simulating Network Partitions",
+          "caption": "Testing CP database behavior during packet drop",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Drop incoming traffic between node-1 and node-2"
+            },
+            {
+              "kind": "command",
+              "text": "iptables -A INPUT -s 192.168.1.12 -j DROP"
+            },
+            {
+              "kind": "comment",
+              "text": "# Minority partition attempts write on CP cluster"
+            },
+            {
+              "kind": "output",
+              "text": "ERROR: 57P01: terminating connection due to partition"
+            },
+            {
+              "kind": "error",
+              "text": "Write operation failed: QuorumNotReachedException"
+            }
+          ],
+          "narration": "When you cut network packets between nodes, a CP system refuses writes on the minority partition to prevent split-brain. An AP system keeps accepting writes and reconciles divergence later.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "CAP theorem applies only during network partitions",
+            "PACELC evaluates normal Latency vs Consistency trade-offs",
+            "Use PC/EC for payment ledgers; PA/EL for view counts"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Why L4 load balancers fail on gRPC traffic →",
+          "narration": "That is PACELC in a nutshell. Up next in Part 2, see why Layer 4 load balancers silently break traffic distribution when using gRPC or HTTP/2.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-l4-vs-l7-load-balancing",
+      "partTitle": "Layer 4 vs Layer 7 Load Balancing & gRPC Pinning",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Load Balancing • Part 2 of 5",
+          "headline": "Scaling gRPC pods won't balance your traffic.",
+          "highlightWord": "won't balance",
+          "subline": "Layer 4 load balancers pin long-lived HTTP/2 streams to a single backend TCP socket.",
+          "narration": "You scaled your Kubernetes deployment from three pods to twenty, but CPU on one pod is pegged at ninety percent while the rest sit idle. Why is your load balancer ignoring new pods?",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-compare",
+          "kind": "compare",
+          "title": "Layer 4 (Transport) vs Layer 7 (Application)",
+          "top": {
+            "label": "Layer 4 Load Balancer (NLB / IPVS)",
+            "badge": "L4 NLB",
+            "tone": "bad",
+            "code": "// Routes by IP and Port only\n// Pins entire TCP connection to single pod",
+            "points": [
+              "High packet throughput, lower CPU",
+              "Fails to balance multiplexed HTTP/2 streams"
+            ]
+          },
+          "bottom": {
+            "label": "Layer 7 Load Balancer (Envoy / Nginx)",
+            "badge": "L7 Envoy",
+            "tone": "good",
+            "code": "// Parses HTTP/2 & gRPC frames\n// Balances individual requests across pods",
+            "points": [
+              "Inspects headers, paths, and cookies",
+              "Spreads HTTP/2 streams across backend pods"
+            ]
+          },
+          "narration": "Layer 4 balancers only see IP addresses and ports. Because HTTP/2 multiplexes thousands of requests over one TCP connection, all traffic stays pinned to whichever pod won the initial handshake.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-code-nginx",
+          "kind": "code-spotlight",
+          "title": "Production Nginx L7 Upstream Config",
+          "filename": "nginx.conf",
+          "code": "upstream order_service {\n    least_conn;\n    server 10.0.1.11:8080 max_fails=3 fail_timeout=15s;\n    server 10.0.1.12:8080 max_fails=3 fail_timeout=15s;\n    keepalive 64;\n}\nserver {\n    location /api/v1/orders {\n        proxy_pass http://order_service;\n        proxy_http_version 1.1;\n        proxy_set_header Connection \"\";\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                2
+              ],
+              "badge": "least_conn",
+              "explanation": "Routes requests to the server with fewest active connections rather than round-robin.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                5
+              ],
+              "badge": "keepalive 64",
+              "explanation": "Maintains persistent worker connections to backends to eliminate TCP handshake churn.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                10
+              ],
+              "badge": "Connection \"\"",
+              "explanation": "Clears client Connection header so backend HTTP/1.1 connections remain open.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "In Nginx, least conn routes requests to backends with the fewest active connections. Setting keepalive sixty-four pools persistent connections to backends, preventing constant TCP handshake churn.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-term-connections",
+          "kind": "terminal",
+          "title": "Verifying Pod TCP Connection Distribution",
+          "caption": "Detecting HTTP/2 stream pinning across Kubernetes pods",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Inspect active TCP connections on backend pods"
+            },
+            {
+              "kind": "command",
+              "text": "kubectl exec -it order-pod-1 -- netstat -an | grep ESTABLISHED | wc -l"
+            },
+            {
+              "kind": "output",
+              "text": "1420"
+            },
+            {
+              "kind": "command",
+              "text": "kubectl exec -it order-pod-2 -- netstat -an | grep ESTABLISHED | wc -l"
+            },
+            {
+              "kind": "output",
+              "text": "12"
+            },
+            {
+              "kind": "error",
+              "text": "⚠ Severe connection imbalance detected across pod replicas!"
+            }
+          ],
+          "narration": "Running netstat on your backend pods reveals the problem immediately. Pod one holds fourteen hundred multiplexed connections while pod two holds twelve. Layer 7 routing fixes this instantly.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Part 2 Locked In",
+          "takeaways": [
+            "L4 balances TCP sockets; L7 balances HTTP/2 streams",
+            "gRPC requires L7 proxies or client-side load balancing",
+            "Configure least_conn and keepalive pools in Nginx"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Solving the read-your-own-writes replica bug →",
+          "narration": "That is why HTTP two needs Layer seven balancing. In Part 3, we will tackle database replication lag and how to stop users from seeing stale reads right after writing.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-replication-lag-and-routing",
+      "partTitle": "Database Replication Lag & Read-Your-Own-Writes",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Database Scaling • Part 3 of 5",
+          "headline": "Your user updated their address, but saw the old one.",
+          "highlightWord": "old one",
+          "subline": "Asynchronous replication lag causes read-your-own-writes bugs.",
+          "narration": "A user updates their shipping address on the checkout page, clicks save, and immediately sees their old address on screen. What went wrong in your read-replica setup?",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-flow",
+          "kind": "flow-diagram",
+          "title": "Replication Lag Failure Sequence",
+          "subtitle": "Why immediate reads hit stale data on replicas",
+          "nodes": [
+            {
+              "label": "User Submit (UPDATE)",
+              "detail": "Client writes updated address directly to Primary DB",
+              "tag": "Write Path",
+              "accent": "emerald"
+            },
+            {
+              "label": "Async WAL Replication",
+              "detail": "PostgreSQL streams WAL logs to Read Replica (50ms - 2s lag)",
+              "tag": "Async Delay",
+              "accent": "amber"
+            },
+            {
+              "label": "Immediate Redirect (SELECT)",
+              "detail": "Spring routes read query to Read Replica before WAL replays",
+              "tag": "Read Path",
+              "accent": "sky"
+            },
+            {
+              "label": "Stale Read Rendered",
+              "detail": "User sees old shipping address; files support ticket",
+              "tag": "Bug",
+              "accent": "purple"
+            }
+          ],
+          "narration": "Primary databases stream changes asynchronously via write-ahead logs. When replication lags during traffic bursts, immediate reads sent to replicas return old data before the log replays.",
+          "durationSec": 14,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-datasource",
+          "kind": "code-spotlight",
+          "title": "Dynamic Read/Write Routing DataSource",
+          "filename": "ReadWriteRoutingDataSource.java",
+          "code": "public class ReadWriteRoutingDataSource extends AbstractRoutingDataSource {\n    public enum DataSourceType { PRIMARY, REPLICA }\n    private static final ThreadLocal<Boolean> FORCE_PRIMARY =\n            ThreadLocal.withInitial(() -> false);\n    public static void forcePrimary() { FORCE_PRIMARY.set(true); }\n    public static void clear() { FORCE_PRIMARY.remove(); }\n    @Override\n    protected Object determineCurrentLookupKey() {\n        if (Boolean.TRUE.equals(FORCE_PRIMARY.get())) {\n            return DataSourceType.PRIMARY;\n        }\n        boolean readOnly = TransactionSynchronizationManager.isCurrentTransactionReadOnly();\n        return readOnly ? DataSourceType.REPLICA : DataSourceType.PRIMARY;\n    // ...",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4
+              ],
+              "badge": "ThreadLocal FORCE_PRIMARY",
+              "explanation": "Forces recent writers to hit primary DB for a short window after write operations.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                11
+              ],
+              "badge": "isCurrentTransactionReadOnly()",
+              "explanation": "Spring checks @Transactional(readOnly=true) to route SELECTs to read replicas.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                7
+              ],
+              "badge": "clear() in finally",
+              "explanation": "Prevents ThreadLocal state leaking onto pooled Servlet worker threads.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Spring's AbstractRoutingDataSource checks if the current transaction is read-only to target replicas. By setting a ThreadLocal flag after writes, you force subsequent reads to hit the primary temporarily.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-term-pgstat",
+          "kind": "terminal",
+          "title": "Monitoring Replication Lag in PostgreSQL",
+          "caption": "Querying pg_stat_replication for WAL byte lag",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Check replication lag in bytes across connected replicas"
+            },
+            {
+              "kind": "command",
+              "text": "psql -U postgres -c \"SELECT client_addr, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) AS lag_bytes FROM pg_stat_replication;\""
+            },
+            {
+              "kind": "output",
+              "text": " client_addr  | lag_bytes "
+            },
+            {
+              "kind": "output",
+              "text": "--------------+-----------"
+            },
+            {
+              "kind": "output",
+              "text": " 10.0.2.45    | 48592014  "
+            },
+            {
+              "kind": "error",
+              "text": "⚠ Replica 10.0.2.45 is lagging by 48 MB (approx 1.8 seconds)!"
+            }
+          ],
+          "narration": "Querying pg stat replication shows exact byte lag. If a replica lags past five hundred milliseconds, your lag-aware router should drop it from the read pool until it catches up.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Part 3 Locked In",
+          "takeaways": [
+            "Asynchronous WAL replication causes read-your-own-writes bugs",
+            "Use AbstractRoutingDataSource with @Transactional(readOnly = true)",
+            "Always clear ThreadLocal routing overrides in a finally block"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Sharding keys and consistent hashing rings →",
+          "narration": "That is how you eliminate replication lag bugs. In Part 4, we will learn how to shard huge database tables and build a consistent hash ring.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-sharding-and-consistent-hashing",
+      "partTitle": "Horizontal Sharding & Consistent Hashing",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Sharding & Hashing • Part 4 of 5",
+          "headline": "Adding a tenth database node shouldn't migrate ninety percent of your data.",
+          "highlightWord": "migrating ninety percent",
+          "subline": "Modulo hashing breaks on resize. Consistent hashing moves only 1/N keys.",
+          "narration": "Using modulo N to partition database keys means changing N from nine to ten remaps almost every single key across your cluster. How do distributed systems scale without massive data movement?",
+          "durationSec": 11,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-code-consistent",
+          "kind": "code-spotlight",
+          "title": "Consistent Hashing Ring Implementation",
+          "filename": "ConsistentHashRing.java",
+          "code": "public class ConsistentHashRing {\n    private final int vnodesPerServer;\n    private final TreeMap<Integer, String> ring = new TreeMap<>();\n    public ConsistentHashRing(int vnodesPerServer) {\n        this.vnodesPerServer = vnodesPerServer;\n    }\n    public void addNode(String nodeId) {\n        for (int i = 0; i < vnodesPerServer; i++) {\n            int pos = hash(nodeId + \"#vnode-\" + i);\n            ring.put(pos, nodeId);\n        }\n    }\n    public String getNode(String key) {\n    // ...",
+          "steps": [
+            {
+              "lines": [
+                3
+              ],
+              "badge": "TreeMap ring",
+              "explanation": "Stores server virtual nodes sorted around a 32-bit integer circle.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                7,
+                8
+              ],
+              "badge": "Virtual Nodes",
+              "explanation": "Places physical servers at 100+ ring positions to prevent hot spot imbalance.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                14
+              ],
+              "badge": "tailMap & firstKey",
+              "explanation": "Finds the first node moving clockwise; wraps around to ring start if at end.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "A consistent hash ring maps server virtual nodes onto a sorted TreeMap ring. To locate a key, calculate its hash and pick the next clockwise server using tailMap, moving only one over N keys on node joins.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b3-flow-scatter",
+          "kind": "flow-diagram",
+          "title": "Scatter-Gather Shard Query Penalty",
+          "subtitle": "What happens when queries lack the shard key",
+          "nodes": [
+            {
+              "label": "Non-Shard Query",
+              "detail": "SELECT * FROM orders WHERE status = 'PENDING' (no tenant_id)",
+              "tag": "Missing Key",
+              "accent": "amber"
+            },
+            {
+              "label": "Parallel Broadcast",
+              "detail": "Router broadcasts query to Shard 0, Shard 1, and Shard 2 simultaneously",
+              "tag": "Scatter",
+              "accent": "sky"
+            },
+            {
+              "label": "Shard Execution",
+              "detail": "Each independent shard runs local query and returns result subset",
+              "tag": "Execution",
+              "accent": "purple"
+            },
+            {
+              "label": "In-Memory Merge",
+              "detail": "Application router collects, sorts, and paginates responses in RAM",
+              "tag": "Gather",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "When a database query omits the shard key, the router must execute a scatter-gather: broadcasting to every single shard, waiting for the slowest node, and merging results in application memory.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b4-compare",
+          "kind": "compare",
+          "title": "Modulo Hashing vs. Consistent Hashing Ring",
+          "top": {
+            "label": "Modulo Partitioning (key % N)",
+            "badge": "❌ Fragile Scale",
+            "tone": "bad",
+            "code": "int shardId = Math.abs(key.hashCode()) % nodeCount;",
+            "points": [
+              "Adding 1 node remaps ~90% of total keys",
+              "Causes massive cache misses or full database re-sharding"
+            ]
+          },
+          "bottom": {
+            "label": "Consistent Hash Ring + VNodes",
+            "badge": "✅ Dynamic Scale",
+            "tone": "good",
+            "code": "String targetNode = hashRing.getNode(key);",
+            "points": [
+              "Adding 1 node remaps only 1/N of keys",
+              "Virtual nodes prevent hot-spot imbalance across nodes"
+            ]
+          },
+          "narration": "Modulo hashing works until you add or remove a machine. Consistent hashing with virtual nodes ensures only a tiny fraction of data moves when your cluster resizes.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Part 4 Locked In",
+          "takeaways": [
+            "Modulo partitioning breaks key mappings when N changes",
+            "Consistent hashing remaps only 1/N keys on cluster resize",
+            "Avoid scatter-gather queries by indexing on the shard key"
+          ],
+          "nextPartTeaser": "Up Next (Part 5): Redis Cluster hash slots and CDN caching →",
+          "narration": "That is how sharding and consistent hashing scale state. In Part 5, we will explore Redis Cluster's sixteen thousand hash slots and CDN caching headers.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 5,
+      "partSlug": "part-5-redis-cluster-and-cdn-caching",
+      "partTitle": "Redis Cluster Hash Slots & CDN Edge Caching",
+      "beats": [
+        {
+          "id": "p5-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Caches & CDNs • Part 5 of 5",
+          "headline": "Redis Cluster multi-key operations throw CROSSSLOT errors.",
+          "highlightWord": "CROSSSLOT errors",
+          "subline": "Keys must hash to the exact same slot out of 16,384 hash slots.",
+          "narration": "You deployed a Redis Cluster, ran a multi-key Lua script, and got hit with a CROSSSLOT error. Why did Redis reject your keys, and how do curly braces fix it instantly?",
+          "durationSec": 11,
+          "sfx": "pop"
+        },
+        {
+          "id": "p5-b2-code-hashtags",
+          "kind": "code-spotlight",
+          "title": "Redis Hash Tags for Co-Location",
+          "filename": "RedisHashTagService.java",
+          "code": "public class RedisHashTagService {\n    // Bad: keys hash to different slots, throws CROSSSLOT error!\n    public String getBadKey(String tenantId, String userId) {\n        return \"tenant:\" + tenantId + \":user:\" + userId;\n    }\n    \n    // Good: curly braces force CRC16 on tenantId only!\n    public String getTaggedKey(String tenantId, String userId) {\n        return \"{tenant:\" + tenantId + \"}:user:\" + userId;\n    }\n}",
+          "steps": [
+            {
+              "lines": [
+                4
+              ],
+              "badge": "CROSSSLOT risk",
+              "explanation": "Without hash tags, CRC16 hashes the entire key, placing keys on different primary nodes.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                9
+              ],
+              "badge": "Hash Tag {...}",
+              "explanation": "Redis calculates CRC16 only on text inside braces, forcing related keys to the same slot.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Redis Cluster splits data into sixteen thousand three hundred eighty-four hash slots. Adding curly braces around tenant ID forces Redis to hash only the enclosed string, guaranteeing co-location on the same node.",
+          "durationSec": 14,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p5-b3-code-cdn",
+          "kind": "code-spotlight",
+          "title": "Spring Boot CDN Cache-Control Headers",
+          "filename": "CatalogApiController.java",
+          "code": "@GetMapping(\"/api/v1/products/{id}\")\npublic ResponseEntity<Product> getProduct(@PathVariable String id) {\n    Product product = catalogService.getProduct(id);\n    CacheControl cache = CacheControl.maxAge(Duration.ofSeconds(60))\n            .cachePublic()\n            .sMaxAge(Duration.ofSeconds(300))\n            .staleWhileRevalidate(Duration.ofSeconds(300));\n    return ResponseEntity.ok()\n            .cacheControl(cache)\n            .eTag(\"\\\"\" + product.version() + \"\\\"\")\n            .body(product);\n}",
+          "steps": [
+            {
+              "lines": [
+                4,
+                6
+              ],
+              "badge": "maxAge vs sMaxAge",
+              "explanation": "Browsers cache for 60 seconds (maxAge), CDN edge PoPs cache for 300 seconds (sMaxAge).",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                7
+              ],
+              "badge": "staleWhileRevalidate",
+              "explanation": "CDN serves stale cached copy instantly while revalidating from origin in background.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                9
+              ],
+              "badge": "ETag",
+              "explanation": "Enables 304 Not Modified responses to avoid redundant payload network transfer.",
+              "accent": "amber"
+            }
+          ],
+          "narration": "Setting sMaxAge tells CDN edges to cache public responses longer than client browsers. Adding stale-while-revalidate lets CDNs serve cached items instantly while revalidating with your origin in the background.",
+          "durationSec": 15,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p5-b4-term-curl",
+          "kind": "terminal",
+          "title": "Verifying CDN Edge Cache Hits",
+          "caption": "Inspecting curl headers for CDN cache status",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Inspect response headers returned by CDN Edge PoP"
+            },
+            {
+              "kind": "command",
+              "text": "curl -I https://api.example.com/api/v1/products/42"
+            },
+            {
+              "kind": "output",
+              "text": "HTTP/2 200"
+            },
+            {
+              "kind": "output",
+              "text": "cache-control: public, max-age=60, s-maxage=300"
+            },
+            {
+              "kind": "output",
+              "text": "etag: \"v42\""
+            },
+            {
+              "kind": "success",
+              "text": "x-cache: HIT from CloudFront (Tokyo PoP)"
+            }
+          ],
+          "narration": "Inspecting curl response headers confirms your CDN edge hit. The Tokyo PoP answered in ten milliseconds with an x-cache hit header, protecting your origin server from traffic spikes.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p5-b5-cta",
+          "kind": "cta",
+          "title": "Chapter Complete! Run the Lab",
+          "takeaways": [
+            "Use Redis {...} hash tags to prevent CROSSSLOT errors in clusters",
+            "Configure sMaxAge and stale-while-revalidate for CDN caching",
+            "Invalidate cache keys strictly after database commits"
+          ],
+          "command": "git checkout topic/level-13/system-design-scalability-patterns",
+          "nextPartTeaser": "Full guide + tests at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered system design scalability patterns. Checkout the companion branch in java hub to run the hands-on code examples and tests.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
