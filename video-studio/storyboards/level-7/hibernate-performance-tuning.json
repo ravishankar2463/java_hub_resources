@@ -1,0 +1,623 @@
+{
+  "chapterId": "level-7/hibernate-performance-tuning",
+  "level": "level-7",
+  "levelLabel": "Level 7",
+  "slug": "hibernate-performance-tuning",
+  "chapterTitle": "Hibernate Performance Tuning",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-7/hibernate-performance-tuning",
+  "branchName": "topic/level-7/hibernate-performance-tuning",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-eager-trap-and-n-plus-one",
+      "partTitle": "The EAGER Fetching Trap & N+1 Queries",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Hibernate Performance • Part 1 of 5",
+          "headline": "Why is your endpoint issuing 101 SQL queries?",
+          "highlightWord": "101 SQL queries",
+          "subline": "Queries that execute in 2ms locally crush production databases under real load.",
+          "narration": "Your local database runs in two milliseconds, but production triggers thousands of hidden SQL queries per endpoint. Let us uncover why default Hibernate mappings quietly ruin performance.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-compare",
+          "kind": "compare",
+          "title": "Default Fetching vs Explicit Lazy Mapping",
+          "top": {
+            "label": "JPA ManyToOne Default",
+            "badge": "❌ EAGER Trap",
+            "tone": "bad",
+            "code": "@ManyToOne\nprivate Customer customer;",
+            "points": [
+              "Defaults to FetchType.EAGER in JPA spec",
+              "Forces Hibernate to join tables unconditionally"
+            ]
+          },
+          "bottom": {
+            "label": "Explicit Lazy Override",
+            "badge": "✅ Best Practice",
+            "tone": "good",
+            "code": "@ManyToOne(fetch = FetchType.LAZY, optional = false)\nprivate Customer customer;",
+            "points": [
+              "Defers loading until explicitly requested",
+              "Prevents hidden multi-table database cascades"
+            ]
+          },
+          "narration": "JPA defaults ManyToOne and OneToOne to EAGER fetching. That forces Hibernate to load parent entities unconditionally, firing extra SELECT statements even when your code never reads those fields.",
+          "durationSec": 9,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "Mapping LAZY Associations",
+          "filename": "PurchaseOrder.java",
+          "code": "@Entity\n@Table(name = \"purchase_orders\")\npublic class PurchaseOrder {\n    @Id\n    private Long id;\n\n    @ManyToOne(fetch = FetchType.LAZY, optional = false)\n    @JoinColumn(name = \"customer_id\", nullable = false)\n    private Customer customer;\n\n    @OneToMany(mappedBy = \"order\", fetch = FetchType.LAZY)\n    private List<OrderLine> orderLines = new ArrayList<>();\n}",
+          "steps": [
+            {
+              "lines": [
+                7,
+                8
+              ],
+              "badge": "FetchType.LAZY",
+              "explanation": "Always override ManyToOne default EAGER setting to prevent cascading parent queries.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                11,
+                12
+              ],
+              "badge": "@OneToMany LAZY",
+              "explanation": "Collections default to LAZY and wrap underlying data in a PersistentBag.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Always override ManyToOne to LAZY explicitly. Collections already default to LAZY, but leaving single-valued associations EAGER guarantees unnecessary table joins across your application.",
+          "durationSec": 10,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-terminal",
+          "kind": "terminal",
+          "title": "N+1 Query SQL Log",
+          "caption": "1 Query for Orders + N Queries for Customers",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Executing: SELECT o FROM PurchaseOrder o WHERE o.status = 'COMPLETED'"
+            },
+            {
+              "kind": "command",
+              "text": "SELECT id, status, customer_id FROM purchase_orders WHERE status = 'COMPLETED';"
+            },
+            {
+              "kind": "comment",
+              "text": "# Loop accesses order.getCustomer().getName() -> N extra SQL calls!"
+            },
+            {
+              "kind": "error",
+              "text": "SELECT id, name FROM customers WHERE id = 101;"
+            },
+            {
+              "kind": "error",
+              "text": "SELECT id, name FROM customers WHERE id = 102; -- ...98 more round-trips!"
+            }
+          ],
+          "narration": "Iterating over one hundred orders to read customer names issues one hundred and one SQL round-trips over JDBC. That is the classic N plus one query problem.",
+          "durationSec": 9,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "Override @ManyToOne to FetchType.LAZY on every entity",
+            "Set spring.jpa.open-in-view to false in Spring Boot",
+            "N+1 queries turn single endpoints into hundreds of DB calls"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Fixing N+1 with JOIN FETCH, @EntityGraph, and Batch Fetching →",
+          "narration": "That is the fetch trap. In Part 2, we will eliminate N plus one queries completely using JOIN FETCH, EntityGraph, and batch sizes.",
+          "durationSec": 7,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-fixing-n-plus-one",
+      "partTitle": "Fixing N+1 with JOIN FETCH, @EntityGraph & @BatchSize",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Hibernate Performance • Part 2 of 5",
+          "headline": "JPQL ignores entity fetch settings.",
+          "highlightWord": "ignores entity fetch",
+          "subline": "Standard JPQL SELECT o FROM Order o still fires separate SQL calls unless explicitly joined.",
+          "narration": "JPQL queries ignore entity fetch types and issue separate SQL calls unless you explicitly instruct Hibernate how to join tables.",
+          "durationSec": 8,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-flow",
+          "kind": "flow-diagram",
+          "title": "N+1 Resolution Strategies",
+          "subtitle": "Pick the right tool per query requirement",
+          "nodes": [
+            {
+              "label": "JPQL JOIN FETCH",
+              "detail": "Single SQL query with INNER or LEFT JOIN for entities",
+              "tag": "Exact Control",
+              "accent": "emerald"
+            },
+            {
+              "label": "@EntityGraph",
+              "detail": "Declarative fetch plan annotation on Spring Data queries",
+              "tag": "Declarative",
+              "accent": "sky"
+            },
+            {
+              "label": "@BatchSize",
+              "detail": "Groups lazy proxy loads into SQL IN clause batches",
+              "tag": "Safety Net",
+              "accent": "purple"
+            }
+          ],
+          "narration": "You have three primary tools for N plus one queries: JOIN FETCH in custom JPQL, EntityGraph for declarative Spring Data queries, and BatchSize for automated IN clause grouping.",
+          "durationSec": 9,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b3-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "JOIN FETCH & @EntityGraph Solutions",
+          "filename": "PurchaseOrderRepository.java",
+          "code": "public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {\n\n    @Query(\"\"\"\n        SELECT o FROM PurchaseOrder o\n        JOIN FETCH o.customer\n        LEFT JOIN FETCH o.orderLines\n        WHERE o.status = :status\n        \"\"\")\n    List<PurchaseOrder> findWithDetails(@Param(\"status\") String status);\n\n    @EntityGraph(attributePaths = {\"customer\", \"orderLines\"})\n    List<PurchaseOrder> findByStatus(String status);\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "badge": "JPQL JOIN FETCH",
+              "explanation": "Hydrates parent and associations in a single SQL query round-trip.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                11,
+                12
+              ],
+              "badge": "@EntityGraph",
+              "explanation": "Generates outer joins declaratively without needing hand-written JPQL.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "JOIN FETCH forces Hibernate to emit SQL joins in one round-trip. Alternatively, EntityGraph decorates Spring Data methods to load related entities without hand-writing JPQL join clauses.",
+          "durationSec": 10,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b4-terminal",
+          "kind": "terminal",
+          "title": "Batch Fetching in Action",
+          "caption": "Converting 100 queries into 2 batch IN queries",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Configure global batch size in application.yml"
+            },
+            {
+              "kind": "command",
+              "text": "spring.jpa.properties.hibernate.default_batch_fetch_size: 50"
+            },
+            {
+              "kind": "comment",
+              "text": "# Hibernate groups 100 lazy proxy initializations into 2 queries:"
+            },
+            {
+              "kind": "success",
+              "text": "SELECT c.id, c.name FROM customers c WHERE c.id IN (1, 2, ..., 50);"
+            },
+            {
+              "kind": "success",
+              "text": "SELECT c.id, c.name FROM customers c WHERE c.id IN (51, 52, ..., 100);"
+            }
+          ],
+          "narration": "If you cannot rewrite every query, set default batch fetch size to fifty. Hibernate combines lazy proxy loading into compact IN clause queries, turning one hundred queries into two.",
+          "durationSec": 10,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "N+1 Solved",
+          "takeaways": [
+            "JOIN FETCH hydrates graphs in 1 SQL round-trip",
+            "@EntityGraph offers declarative fetch plans",
+            "default_batch_fetch_size acts as global safety net"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): MultipleBagFetchException & the hidden memory pagination trap →",
+          "narration": "Now your queries are joined efficiently. In Part 3, see why joining two child lists crashes Hibernate, and how in-memory pagination destroys your heap.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-bag-fetch-and-pagination",
+      "partTitle": "MultipleBagFetchException & Collection Pagination Traps",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Hibernate Performance • Part 3 of 5",
+          "headline": "Joining two child lists crashes Hibernate.",
+          "highlightWord": "crashes Hibernate",
+          "subline": "Multiple JOIN FETCH calls cause Cartesian products or trigger heap-slicing warnings.",
+          "narration": "Joining two child lists in JPQL throws MultipleBagFetchException, while paginating a collection fetch quietly loads your entire database into JVM memory.",
+          "durationSec": 9,
+          "sfx": "pop"
+        },
+        {
+          "id": "p3-b2-compare",
+          "kind": "compare",
+          "title": "In-Memory Slicing vs Two-Step ID Query",
+          "top": {
+            "label": "Paginated JOIN FETCH",
+            "badge": "❌ Dangerous OOM",
+            "tone": "bad",
+            "code": "// Triggers HHH90003004 warning!\nQuery q = em.createQuery(\"SELECT o FROM Order o LEFT JOIN FETCH o.lines\");\nq.setFirstResult(0).setMaxResults(20);",
+            "points": [
+              "Drops SQL LIMIT/OFFSET clauses completely",
+              "Loads entire database table into JVM memory"
+            ]
+          },
+          "bottom": {
+            "label": "Two-Step ID Query",
+            "badge": "✅ Safe & Scalable",
+            "tone": "good",
+            "code": "// Step 1: Paginate parent IDs in SQL\nList<Long> ids = em.createQuery(\"SELECT o.id FROM Order o\", Long.class)\n    .setFirstResult(0).setMaxResults(20).getResultList();\n// Step 2: Fetch graphs with WHERE o.id IN (:ids)",
+            "points": [
+              "Applies database LIMIT in Step 1",
+              "Prevents OutOfMemory errors on large datasets"
+            ]
+          },
+          "narration": "Joining collection tables duplicates root rows in SQL. When you paginate that joined result, Hibernate removes database LIMIT clauses and loads everything into memory to preserve entity integrity.",
+          "durationSec": 10,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b3-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "Two-Step Query Pattern",
+          "filename": "OrderService.java",
+          "code": "@Transactional(readOnly = true)\npublic List<PurchaseOrder> findRecentOrdersPage(int page, int size) {\n    List<Long> ids = entityManager.createQuery(\n        \"SELECT o.id FROM PurchaseOrder o ORDER BY o.createdAt DESC\", Long.class)\n        .setFirstResult(page * size).setMaxResults(size).getResultList();\n\n    if (ids.isEmpty()) return List.of();\n\n    return entityManager.createQuery(\n        \"SELECT o FROM PurchaseOrder o JOIN FETCH o.customer WHERE o.id IN (:ids)\",\n        PurchaseOrder.class).setParameter(\"ids\", ids).getResultList();\n}",
+          "steps": [
+            {
+              "lines": [
+                3,
+                4,
+                5
+              ],
+              "badge": "Step 1: ID Query",
+              "explanation": "Paginates parent IDs in SQL using real LIMIT and OFFSET clauses.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                9,
+                10,
+                11
+              ],
+              "badge": "Step 2: Graph Fetch",
+              "explanation": "Loads full entity graphs only for the requested page IDs.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "To paginate safely, query parent IDs first with database LIMIT and OFFSET. Then issue a second query using an IN clause to fetch full entity graphs for those specific IDs.",
+          "durationSec": 10,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b4-terminal",
+          "kind": "terminal",
+          "title": "In-Memory Pagination Warning",
+          "caption": "Hibernate HHH90003004 Log Output",
+          "lines": [
+            {
+              "kind": "error",
+              "text": "WARN: HHH90003004: firstResult/maxResults specified with collection fetch."
+            },
+            {
+              "kind": "error",
+              "text": "In memory pagination was about to be applied!"
+            },
+            {
+              "kind": "comment",
+              "text": "# Enforce strict failure in YML configuration:"
+            },
+            {
+              "kind": "command",
+              "text": "spring.jpa.properties.hibernate.query.fail_on_pagination_over_collection_fetch: true"
+            },
+            {
+              "kind": "success",
+              "text": "App throws runtime error in dev instead of OOM in production."
+            }
+          ],
+          "narration": "Watch for HHH90003004 warnings in your logs. Enable fail on pagination over collection fetch so your test suite catches heap-slicing queries before they reach production.",
+          "durationSec": 9,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Pagination Guarded",
+          "takeaways": [
+            "Avoid JOIN FETCH on multiple List collections (bags)",
+            "Paginate parent IDs first, then fetch full graphs",
+            "Enable fail_on_pagination_over_collection_fetch"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): High-speed DTO Projections & L1/L2 Caching →",
+          "narration": "You just dodged out of memory crashes. In Part 4, we will look at DTO projections that bypass entity tracking, and how L2 caching speeds up reference data.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-dto-projections-and-caching",
+      "partTitle": "DTO Projections & L1/L2 Caching Strategies",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Hibernate Performance • Part 4 of 5",
+          "headline": "Why load full entities for read-only JSON?",
+          "highlightWord": "read-only JSON",
+          "subline": "Hibernate dirty checking populates memory snapshots for entities you never update.",
+          "narration": "Loading full JPA entities just to render three JSON fields wastes CPU cycles snapshotting dirty checks for objects you will never modify.",
+          "durationSec": 8,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-flow",
+          "kind": "flow-diagram",
+          "title": "L1 vs L2 Cache Flow",
+          "subtitle": "Transaction-scoped vs SessionFactory-wide caching",
+          "nodes": [
+            {
+              "label": "L1 Cache (Persistence Context)",
+              "detail": "Scoped to single EntityManager & transaction; automatic dirty checking",
+              "tag": "Always On",
+              "accent": "amber"
+            },
+            {
+              "label": "L2 Cache (SessionFactory)",
+              "detail": "Shared across threads via Ehcache/Caffeine; disabled by default",
+              "tag": "Shared",
+              "accent": "emerald"
+            },
+            {
+              "label": "Relational Database",
+              "detail": "Queried only on cache miss; populates L2 and L1 caches",
+              "tag": "Storage",
+              "accent": "sky"
+            }
+          ],
+          "narration": "The L1 cache belongs to a single transaction context. The L2 cache sits at the SessionFactory level, sharing immutable reference entities across every request and thread in your JVM.",
+          "durationSec": 10,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b3-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "DTO Projections with Records",
+          "filename": "OrderSummaryDto.java",
+          "code": "public record OrderSummaryDto(Long orderId, String customerName, BigDecimal total) {}\n\npublic interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {\n\n    @Query(\"\"\"\n        SELECT new com.example.dto.OrderSummaryDto(o.id, c.name, o.totalAmount)\n        FROM PurchaseOrder o JOIN o.customer c\n        WHERE o.status = :status\n        \"\"\")\n    List<OrderSummaryDto> findSummaries(@Param(\"status\") String status);\n}",
+          "steps": [
+            {
+              "lines": [
+                1
+              ],
+              "badge": "Java Record DTO",
+              "explanation": "Lightweight data carrier requiring zero dirty-checking snapshot memory.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                6,
+                7
+              ],
+              "badge": "SELECT new ...",
+              "explanation": "Selects only specified columns directly into the constructor.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "DTO projections select only required database columns directly into Java records. Hibernate skips entity registration, dirty check snapshots, and L1 cache overhead completely.",
+          "durationSec": 9,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b4-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "L2 Caching Reference Data",
+          "filename": "Country.java",
+          "code": "@Entity\n@Table(name = \"countries\")\n@Cacheable\n@Cache(usage = CacheConcurrencyStrategy.READ_ONLY)\npublic class Country {\n    @Id\n    private String isoCode;\n    private String displayName;\n}",
+          "steps": [
+            {
+              "lines": [
+                3
+              ],
+              "badge": "@Cacheable",
+              "explanation": "Standard Jakarta Persistence annotation enabling L2 cache support.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                4
+              ],
+              "badge": "READ_ONLY Strategy",
+              "explanation": "Optimal strategy for immutable reference data like countries or currencies.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Mark static lookup tables with Cacheable and READ ONLY concurrency strategy. Hibernate caches entities across transactions, serving repeated key lookups without hitting JDBC.",
+          "durationSec": 9,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Read Optimizations Complete",
+          "takeaways": [
+            "Use DTO records for read-only endpoints to skip dirty checking",
+            "L2 cache shares read-heavy reference entities across threads",
+            "READ_ONLY cache strategy delivers highest performance for static tables"
+          ],
+          "nextPartTeaser": "Up Next (Part 5): Optimistic @Version vs Pessimistic FOR UPDATE locking →",
+          "narration": "That is read optimization. In Part 5, we cover write concurrency: choosing between optimistic versioning and pessimistic row locks.",
+          "durationSec": 7,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 5,
+      "partSlug": "part-5-locking-strategies",
+      "partTitle": "Optimistic (@Version) vs Pessimistic Locking",
+      "beats": [
+        {
+          "id": "p5-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Hibernate Performance • Part 5 of 5",
+          "headline": "Concurrent writes silently overwrite each other.",
+          "highlightWord": "overwrite each other",
+          "subline": "Without versioning, the last transaction to commit blindly wins the write race.",
+          "narration": "Two concurrent transactions reading the same row can quietly overwrite each other's updates unless your entities guard against lost updates.",
+          "durationSec": 8,
+          "sfx": "pop"
+        },
+        {
+          "id": "p5-b2-compare",
+          "kind": "compare",
+          "title": "Optimistic vs Pessimistic Locking",
+          "top": {
+            "label": "Optimistic Locking (@Version)",
+            "badge": "Low Contention",
+            "tone": "good",
+            "code": "@Version\nprivate Long version;",
+            "points": [
+              "No database row locks during reads",
+              "Fails fast with OptimisticLockException on conflict"
+            ]
+          },
+          "bottom": {
+            "label": "Pessimistic Locking (FOR UPDATE)",
+            "badge": "High Contention",
+            "tone": "neutral",
+            "code": "em.find(Item.class, id, LockModeType.PESSIMISTIC_WRITE);",
+            "points": [
+              "Issues SELECT FOR UPDATE in SQL",
+              "Blocks concurrent writers at the database layer"
+            ]
+          },
+          "narration": "Optimistic locking uses a version column to check for concurrent updates at flush time. Pessimistic locking issues SELECT FOR UPDATE to lock rows directly in the database.",
+          "durationSec": 9,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p5-b3-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "Entity with @Version",
+          "filename": "InventoryItem.java",
+          "code": "@Entity\n@Table(name = \"inventory_items\")\npublic class InventoryItem {\n    @Id private Long id;\n\n    @Version\n    @Column(name = \"version\", nullable = false)\n    private Long version;\n\n    private int availableQuantity;\n\n    public void deductStock(int count) {\n        if (availableQuantity < count) throw new IllegalStateException();\n    // ...",
+          "steps": [
+            {
+              "lines": [
+                6,
+                7
+              ],
+              "badge": "@Version Field",
+              "explanation": "Hibernate automatically increments version field on every entity update.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                12,
+                14
+              ],
+              "badge": "Atomic Check",
+              "explanation": "Version modified check is appended directly into the SQL UPDATE clause.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Annotating a field with Version forces Hibernate to include the expected version in every UPDATE query. If another transaction modified the row first, an exception is thrown.",
+          "durationSec": 9,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p5-b4-terminal",
+          "kind": "terminal",
+          "title": "Optimistic Lock Collision SQL",
+          "caption": "Detecting 0 affected rows on update",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# Hibernate executes atomic version check in SQL:"
+            },
+            {
+              "kind": "command",
+              "text": "UPDATE inventory_items SET available_quantity = 45, version = 2 WHERE id = 101 AND version = 1;"
+            },
+            {
+              "kind": "comment",
+              "text": "# Affected rows = 0 triggers OptimisticLockException:"
+            },
+            {
+              "kind": "error",
+              "text": "jakarta.persistence.OptimisticLockException: Row was updated by another transaction"
+            },
+            {
+              "kind": "success",
+              "text": "Service layer catches error to retry operation or return HTTP 409 Conflict."
+            }
+          ],
+          "narration": "If the version changed, SQL updates zero rows. Hibernate detects this and throws an OptimisticLockException, allowing your service layer to retry cleanly without corrupting data.",
+          "durationSec": 9,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p5-b5-cta",
+          "kind": "cta",
+          "title": "Chapter Complete!",
+          "takeaways": [
+            "@Version prevents lost updates without holding database locks",
+            "Use PESSIMISTIC_WRITE only for narrow, high-contention hot rows",
+            "Shorten locked transactions and always configure lock timeouts"
+          ],
+          "command": "git checkout topic/level-7/hibernate-performance-tuning",
+          "nextPartTeaser": "Full roadmap & hands-on exercises at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered Hibernate performance tuning. Run git checkout topic/level-7/hibernate-performance-tuning to test these optimizations in the Java Hub repository.",
+          "durationSec": 8,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
