@@ -1,0 +1,528 @@
+{
+  "chapterId": "level-14/llm-integration-and-structured-records",
+  "level": "level-14",
+  "levelLabel": "Level 14",
+  "slug": "llm-integration-and-structured-records",
+  "chapterTitle": "LLM Integration and Structured Records",
+  "roadmapUrl": "https://ravishankar2463.github.io/java_hub/roadmap/level-14/llm-integration-and-structured-records",
+  "branchName": "topic/level-14/llm-integration-and-structured-records",
+  "voice": "af_heart",
+  "speed": 1.24,
+  "parts": [
+    {
+      "partNumber": 1,
+      "partSlug": "part-1-externalized-prompt-templates",
+      "partTitle": "Externalized Prompts & Prompt Injection Mitigation",
+      "beats": [
+        {
+          "id": "p1-b1-hook",
+          "kind": "hook",
+          "eyebrow": "LLM Integration • Part 1 of 4",
+          "headline": "Why raw string prompt concatenation breaks in production.",
+          "highlightWord": "raw string",
+          "subline": "Hardcoding prompts leads to prompt injection bugs and broken JSON payloads.",
+          "narration": "Appending text like respond in valid JSON to your prompts works in demos, but fails in production. Models add markdown fences or halt mid-object. Externalized prompt templates solve this cleanly.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p1-b2-compare",
+          "kind": "compare",
+          "title": "String Concatenation vs. Externalized Templates",
+          "top": {
+            "label": "Raw String Concatenation",
+            "badge": "Unsafe",
+            "tone": "bad",
+            "code": "String prompt = \"Extract invoice: \" + rawInput;\nChatResponse response = model.call(prompt);",
+            "points": [
+              "Prone to prompt injection attacks",
+              "Forces code rebuilds for minor prompt tweaks"
+            ]
+          },
+          "bottom": {
+            "label": "Spring AI System & User Templates",
+            "badge": "Robust",
+            "tone": "good",
+            "code": "chatClient.prompt()\n    .system(systemResource)\n    .user(u -> u.text(userResource).param(\"document\", rawInput))\n    .call();",
+            "points": [
+              "Isolates system instructions from untrusted data",
+              "Externalized .st files managed under resources"
+            ]
+          },
+          "narration": "Raw string concatenation mixes user data with system instructions, opening prompt injection risks. Spring AI externalizes prompts into dot st files, cleanly binding untrusted input inside isolated delimiter tags.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b3-code-pkg",
+          "kind": "code-spotlight",
+          "title": "Binding System and User Templates",
+          "filename": "InvoicePromptService.java",
+          "code": "public String buildPrompt(Resource sys, Resource user, String docText) {\n    return chatClient.prompt()\n        .system(sys)\n        .user(u -> u.text(user).param(\"document\", docText))\n        .call()\n        .content();\n}",
+          "steps": [
+            {
+              "lines": [
+                2
+              ],
+              "badge": "System Prompt",
+              "explanation": "Defines strict domain rules, output constraints, and security context.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                3
+              ],
+              "badge": "User Template",
+              "explanation": "Injects untrusted document text safely inside structured XML delimiters.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "Passing system and user resources into ChatClient ensures instructions remain distinct from untrusted document data. Template parameters bind variable inputs safely without manual string formatting.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p1-b4-flow",
+          "kind": "flow-diagram",
+          "title": "Template Rendering Pipeline",
+          "subtitle": "Separating system instructions from untrusted document text",
+          "nodes": [
+            {
+              "label": "Untrusted Document",
+              "detail": "Raw invoice text or user input",
+              "tag": "Input",
+              "accent": "amber"
+            },
+            {
+              "label": "PromptTemplate Engine",
+              "detail": "Binds inputs into .st template files",
+              "tag": "Template",
+              "accent": "sky"
+            },
+            {
+              "label": "Delimited XML Tags",
+              "detail": "Wraps text in document boundaries",
+              "tag": "Sanitization",
+              "accent": "purple"
+            },
+            {
+              "label": "ChatClient Exec",
+              "detail": "Sends isolated system and user prompts to LLM",
+              "tag": "Execution",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "The pipeline takes untrusted user text, binds it inside XML document tags, and passes separate system and user prompts to the LLM model. This drastically reduces accidental instruction hijack bugs.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p1-b5-cta",
+          "kind": "cta",
+          "title": "Part 1 Locked In",
+          "takeaways": [
+            "Externalize prompts into .st files under resources",
+            "Separate system rules from user input variables",
+            "Use XML delimiters to isolate untrusted user data"
+          ],
+          "nextPartTeaser": "Up Next (Part 2): Parsing LLM responses into Java 21 Records →",
+          "narration": "That is prompt templating locked in. In Part 2, we map unstructured LLM output directly into immutable Java 21 records with strict JSON Schema constraints.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 2,
+      "partSlug": "part-2-structured-records-and-decoding",
+      "partTitle": "Java 21 Records & Constrained Output Decoding",
+      "beats": [
+        {
+          "id": "p2-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Structured Records • Part 2 of 4",
+          "headline": "Java microservices need records, not free-form markdown.",
+          "highlightWord": "records",
+          "subline": "Here is how Jackson annotations and JSON Schema guarantee valid domain objects.",
+          "narration": "Java backends expect typed records, BigDecimals, and ISO dates, while language models default to markdown text. Let's inspect how Java 21 records bridge this gap effortlessly.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p2-b2-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "Target Record with Jackson & Validation",
+          "filename": "InvoiceExtraction.java",
+          "code": "public record InvoiceExtraction(\n    @NotBlank @JsonProperty(required = true)\n    @JsonPropertyDescription(\"Legal invoice identifier\")\n    String invoiceNumber,\n    @NotNull @JsonProperty(required = true)\n    @JsonPropertyDescription(\"Invoice issue date YYYY-MM-DD\")\n    LocalDate invoiceDate,\n    @NotNull @Positive @JsonProperty(required = true)\n    BigDecimal totalAmount\n) {}",
+          "steps": [
+            {
+              "lines": [
+                2,
+                3,
+                4
+              ],
+              "badge": "Jackson Annotations",
+              "explanation": "Generates JSON Schema metadata for the LLM inference server.",
+              "accent": "emerald"
+            },
+            {
+              "lines": [
+                5,
+                6,
+                7
+              ],
+              "badge": "Typed Record Components",
+              "explanation": "LocalDate and BigDecimal ensure strict type conversions during deserialization.",
+              "accent": "sky"
+            }
+          ],
+          "narration": "Java 21 records pair perfectly with Jackson. JsonPropertyDescription provides field instructions directly to the LLM JSON Schema, while LocalDate and BigDecimal enforce strict typing.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p2-b3-flow",
+          "kind": "flow-diagram",
+          "title": "Structured Output Decoding Flow",
+          "subtitle": "From Record Schema to Validated Domain Object",
+          "nodes": [
+            {
+              "label": "Java 21 Record",
+              "detail": "Annotated record schema definition",
+              "tag": "Target",
+              "accent": "sky"
+            },
+            {
+              "label": "BeanOutputConverter",
+              "detail": "Generates JSON Schema via Jackson",
+              "tag": "Schema",
+              "accent": "amber"
+            },
+            {
+              "label": "Constrained Decoder",
+              "detail": "Inference server masks non-schema tokens",
+              "tag": "LLM",
+              "accent": "purple"
+            },
+            {
+              "label": "Jackson & Validation",
+              "detail": "Parses JSON into validated Java Record",
+              "tag": "Validation",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "BeanOutputConverter extracts your record's Jackson schema. When passed with provider-level constrained decoding, the inference engine masks invalid tokens at generation time, guaranteeing valid JSON structure.",
+          "durationSec": 12,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b4-compare",
+          "kind": "compare",
+          "title": "Prompt Formatting vs. Provider Constrained Decoding",
+          "top": {
+            "label": "Prompt-Based Schema Instructions",
+            "badge": "Probabilistic",
+            "tone": "neutral",
+            "code": "chatClient.prompt()\n    .user(\"Respond in JSON matching schema...\")\n    .call().entity(InvoiceExtraction.class);",
+            "points": [
+              "Works across all LLM providers",
+              "Model can still occasionally emit invalid JSON"
+            ]
+          },
+          "bottom": {
+            "label": "OpenAI Strict JSON Schema Decoding",
+            "badge": "Grammar Masked",
+            "tone": "good",
+            "code": "var options = OpenAiChatOptions.builder()\n    .responseFormat(new ResponseFormat(Type.JSON_SCHEMA, schema))\n    .build();",
+            "points": [
+              "Masks out non-conforming tokens at inference",
+              "Guarantees 100% syntactically valid JSON"
+            ]
+          },
+          "narration": "Prompt-based schema instructions tell the model how to format output, but formatting glitches can still occur. Provider-level constrained decoding masks out illegal tokens on the inference server, guaranteeing strict JSON conformance.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p2-b5-cta",
+          "kind": "cta",
+          "title": "Part 2 Complete",
+          "takeaways": [
+            "Java 21 records define clear immutable extraction targets",
+            "@JsonPropertyDescription feeds metadata into JSON Schema",
+            "Constrained decoding guarantees structural output validity"
+          ],
+          "nextPartTeaser": "Up Next (Part 3): Validation repair loops and WebFlux SSE streaming →",
+          "narration": "Now your output structure is guaranteed. In Part 3, we build self-healing repair loops for business validation errors, and set up reactive WebFlux streaming.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 3,
+      "partSlug": "part-3-validation-repairs-and-streaming",
+      "partTitle": "Validation Repair Loops & WebFlux SSE Streaming",
+      "beats": [
+        {
+          "id": "p3-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Streaming & Repairs • Part 3 of 4",
+          "headline": "What if valid JSON breaks your business validation rules?",
+          "highlightWord": "validation rules",
+          "subline": "Structural correctness does not guarantee accurate calculations or non-null fields.",
+          "narration": "Constrained decoding guarantees valid JSON, but it cannot prevent model math mistakes or missed invariant checks. Let's build self-healing repair loops and reactive SSE streaming.",
+          "durationSec": 10,
+          "sfx": "error"
+        },
+        {
+          "id": "p3-b2-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "Bounded Self-Healing Repair Loop",
+          "filename": "InvoiceRepairService.java",
+          "code": "for (int attempt = 1; attempt <= 2; attempt++) {\n    var response = chatClient.prompt().user(u -> {\n        if (lastError == null) u.text(initialPrompt);\n        else u.text(\"Previous failure: \" + lastError + \"\\nFix and extract again.\");\n    }).call().responseEntity(InvoiceExtraction.class);\n    var violations = validator.validate(response.entity());\n    if (violations.isEmpty()) return response.entity();\n    lastError = violations.toString();\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "badge": "Bounded Attempts",
+              "explanation": "Cap repairs at 2 attempts to avoid infinite token loops.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                6,
+                7,
+                8
+              ],
+              "badge": "Jakarta Validation",
+              "explanation": "Validates bean constraints and feeds errors back into retry prompt.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "When Bean Validation fails, feed the exact error string back to the LLM in a bounded retry pass. Limiting repairs to two attempts prevents infinite retry loops and wasted tokens.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b3-flow",
+          "kind": "flow-diagram",
+          "title": "WebFlux Reactive SSE Pipeline",
+          "subtitle": "Streaming prose tokens directly to client UIs",
+          "nodes": [
+            {
+              "label": "Client Request",
+              "detail": "WebFlux GET /api/v1/chat/stream",
+              "tag": "Request",
+              "accent": "sky"
+            },
+            {
+              "label": "ChatClient Stream",
+              "detail": "Returns Flux of ChatResponse chunks",
+              "tag": "Streaming",
+              "accent": "amber"
+            },
+            {
+              "label": "ServerSentEvent",
+              "detail": "Wraps tokens to preserve whitespace & newlines",
+              "tag": "SSE",
+              "accent": "purple"
+            },
+            {
+              "label": "Netty Cancel Propagate",
+              "detail": "Client disconnect halts upstream LLM generation",
+              "tag": "Safety",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "For long chat answers, stream non-blocking token chunks through WebFlux. Wrapping chunks in ServerSentEvent preserves token whitespace, while client disconnects propagate cancellation upstream to save resources.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p3-b4-terminal",
+          "kind": "terminal",
+          "title": "WebFlux SSE Stream & Disconnect Handling",
+          "caption": "Testing SSE streaming with curl",
+          "lines": [
+            {
+              "kind": "comment",
+              "text": "# 1. Stream chat tokens over Server-Sent Events"
+            },
+            {
+              "kind": "command",
+              "text": "curl -N -H \"Accept: text/event-stream\" http://localhost:8080/api/v1/chat/stream?q=Explain+Virtual+Threads"
+            },
+            {
+              "kind": "output",
+              "text": "event: token\ndata: Virtual\n\nevent: token\ndata:  threads\n\nevent: done\ndata: [DONE]"
+            },
+            {
+              "kind": "comment",
+              "text": "# 2. Client disconnect cancels upstream Reactor flux"
+            },
+            {
+              "kind": "success",
+              "text": "INFO: Client disconnected; upstream LLM stream cancelled"
+            }
+          ],
+          "narration": "Curling the SSE endpoint displays real-time token events. If the browser cancels the connection, WebFlux automatically triggers Reactor cancellation, shutting down downstream LLM token generation immediately.",
+          "durationSec": 12,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p3-b5-cta",
+          "kind": "cta",
+          "title": "Part 3 Complete",
+          "takeaways": [
+            "Feed Jakarta validation errors back into repair prompts",
+            "Wrap streaming tokens in ServerSentEvent to protect whitespace",
+            "Use synchronous calls for records, streaming for prose"
+          ],
+          "nextPartTeaser": "Up Next (Part 4): Rate limiting, Redis token budgets & cost governance →",
+          "narration": "You have streaming and repair loops ready. In Part 4, we enforce rate limiting and Redis-backed token budgets to protect your cloud bill.",
+          "durationSec": 9,
+          "sfx": "success"
+        }
+      ]
+    },
+    {
+      "partNumber": 4,
+      "partSlug": "part-4-rate-limiting-and-token-budgets",
+      "partTitle": "Rate Limiting, Token Budgets & Cost Governance",
+      "beats": [
+        {
+          "id": "p4-b1-hook",
+          "kind": "hook",
+          "eyebrow": "Governance & Rate Limits • Part 4 of 4",
+          "headline": "A standard request rate limiter won't protect your cloud bill.",
+          "highlightWord": "rate limiter",
+          "subline": "LLMs charge per token, not per request. Here is how to enforce token budgets.",
+          "narration": "Standard RPM rate limiters treat a twenty-token request the same as a forty-thousand-token document upload. To control costs, microservices need token-based governance.",
+          "durationSec": 10,
+          "sfx": "pop"
+        },
+        {
+          "id": "p4-b2-code-spotlight",
+          "kind": "code-spotlight",
+          "title": "Governed AI Gateway with Redis Budget",
+          "filename": "GovernedAiGateway.java",
+          "code": "@RateLimiter(name = \"llmApi\")\n@Retry(name = \"llmApi\")\npublic String execute(String tenantId, String promptText) {\n    String key = \"ai:tokens:\" + tenantId + \":\" + LocalDate.now();\n    long used = Optional.ofNullable(redis.opsForValue().get(key))\n                        .map(Long::parseLong).orElse(0L);\n    if (used >= 500_000L) throw new BudgetExceededException(tenantId);\n    ChatResponse res = chatClient.prompt().user(promptText).call().chatResponse();\n    int tokens = res.getMetadata().getUsage().getTotalTokens();\n    redis.opsForValue().increment(key, tokens);\n    return res.getResult().getOutput().getText();\n}",
+          "steps": [
+            {
+              "lines": [
+                1,
+                2
+              ],
+              "badge": "Resilience4j Guard",
+              "explanation": "Throttles HTTP request frequency and handles transient retries.",
+              "accent": "amber"
+            },
+            {
+              "lines": [
+                4,
+                5,
+                6,
+                7
+              ],
+              "badge": "Tenant Daily Budget",
+              "explanation": "Checks Redis counter before calling LLM to prevent bill blowouts.",
+              "accent": "sky"
+            },
+            {
+              "lines": [
+                9,
+                10
+              ],
+              "badge": "Token Usage Metering",
+              "explanation": "Reads exact total tokens from response metadata and increments Redis.",
+              "accent": "emerald"
+            }
+          ],
+          "narration": "Combine Resilience4j request rate limiting with a Redis daily token ledger. Checking usage before making the API call prevents runaway bills, while response metadata updates token counts atomically.",
+          "durationSec": 13,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b3-compare",
+          "kind": "compare",
+          "title": "RPM Request Throttling vs. Token Budgeting",
+          "top": {
+            "label": "Request Rate Limiting Only (RPM)",
+            "badge": "Incomplete",
+            "tone": "bad",
+            "code": "@RateLimiter(name = \"llmApi\") // 40 req/min\npublic String callLlm(String prompt) { ... }",
+            "points": [
+              "Ignores payload token size completely",
+              "Single 50k token context can spike unexpected costs"
+            ]
+          },
+          "bottom": {
+            "label": "Dual RPM + Redis Token Budgeting",
+            "badge": "Complete Control",
+            "tone": "good",
+            "code": "checkTokenBudget(tenantId);\nChatResponse res = callLlm(prompt);\nrecordTokenUsage(tenantId, res.getUsage());",
+            "points": [
+              "Protects against burst requests AND heavy token payloads",
+              "Enforces strict per-tenant daily spend caps"
+            ]
+          },
+          "narration": "Request rate limiters protect provider endpoints from burst volume, but miss massive prompt payloads. Pairing request rate limits with Redis token accounting gives you total control over multi-tenant LLM spending.",
+          "durationSec": 13,
+          "sfx": "whoosh"
+        },
+        {
+          "id": "p4-b4-terminal",
+          "kind": "terminal",
+          "title": "Token Usage Metrics & Actuator Telemetry",
+          "caption": "Inspecting Micrometer AI token metrics",
+          "lines": [
+            {
+              "kind": "command",
+              "text": "curl -s http://localhost:8080/actuator/metrics/app.ai.stream.tokens"
+            },
+            {
+              "kind": "output",
+              "text": "{\n  \"name\": \"app.ai.stream.tokens\",\n  \"measurements\": [\n    {\"statistic\": \"COUNT\", \"value\": 142050.0}\n  ]\n}"
+            },
+            {
+              "kind": "comment",
+              "text": "# Verify Redis rate limit counters for tenant"
+            },
+            {
+              "kind": "command",
+              "text": "redis-cli GET ai:tokens:tenant-acme:2026-10-29"
+            },
+            {
+              "kind": "success",
+              "text": "\"482100\""
+            }
+          ],
+          "narration": "Monitoring token telemetry through Actuator metrics and inspecting Redis counters lets you track usage trends in real time before tenants exceed their daily quotas.",
+          "durationSec": 11,
+          "sfx": "keyclick"
+        },
+        {
+          "id": "p4-b5-cta",
+          "kind": "cta",
+          "title": "Level 14 Complete!",
+          "takeaways": [
+            "Pair Resilience4j RPM limits with Redis token budgets",
+            "Tier model selection based on task complexity",
+            "Extract records synchronously; stream prose with WebFlux"
+          ],
+          "command": "git checkout topic/level-14/llm-integration-and-structured-records",
+          "nextPartTeaser": "Full guide + Spring AI code at ravishankar2463.github.io/java_hub",
+          "narration": "You have mastered LLM integration and structured record parsing in Java. Check out the companion branch in JavaHub to run the hands-on Spring AI lab.",
+          "durationSec": 10,
+          "sfx": "success"
+        }
+      ]
+    }
+  ]
+}
